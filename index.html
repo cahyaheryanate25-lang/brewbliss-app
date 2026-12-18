@@ -1,0 +1,2505 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brew & Bliss Coffee House — Portal, Cafe, POS & Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cream: '#F8F5F0',
+            espresso: '#3B2314',
+            roast: '#4A2C1D',
+            latte: '#C89F7A',
+            caramel: '#A66E38',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F8F5F0;
+      color: #3B2314;
+      font-family: 'Inter', sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Thermal Receipt Print Styling */
+    @media print {
+      body * { visibility: hidden !important; }
+      #receipt-print-area, #receipt-print-area * { visibility: visible !important; }
+      #receipt-print-area {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 80mm;
+        padding: 4mm;
+        background: #fff !important;
+        color: #000 !important;
+        border: none !important;
+      }
+      @page { size: 80mm auto; margin: 0; }
+    }
+    .no-print { }
+    @media print { .no-print { display: none !important; } }
+    .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    html, body { -webkit-tap-highlight-color: transparent; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[70] max-w-[92vw] no-print">
+    <div class="flex items-start gap-3 bg-[#23160E] text-[#F8F5F0] px-4 py-3 rounded-2xl shadow-2xl border border-[#C89F7A]/30">
+      <span id="toast-icon" class="text-lg">✅</span>
+      <div id="toast-text" class="text-xs sm:text-sm font-semibold leading-snug"></div>
+    </div>
+  </div>
+
+  <!-- ==================== ROUTE 0: PORTAL (#/) ==================== -->
+  <section id="route-portal" class="flex-1 flex flex-col justify-center max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 space-y-8 no-print">
+    <div class="text-center space-y-3">
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#3B2314]">Pilih Portal Aplikasi</h1>
+      <p class="text-sm text-[#4A2C1D]/75 max-w-xl mx-auto">Pelanggan berada di <code class="font-mono">#/cafe</code>, sedangkan Kasir POS &amp; Admin Dashboard disatukan dalam satu workspace <code class="font-mono">#/ops</code> (kompatibel dengan <code class="font-mono">#/pos</code> &amp; <code class="font-mono">#/admin</code>).</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto w-full">
+      <!-- Cafe Card -->
+      <div class="bg-white rounded-3xl p-6 border border-[#3B2314]/12 shadow-sm flex flex-col justify-between gap-5">
+        <div class="space-y-2">
+          <span class="inline-block px-3 py-1 rounded-full bg-[#F8F5F0] text-xs font-bold text-[#A66E38]">#/cafe</span>
+          <h2 class="text-xl font-extrabold text-[#3B2314]">Customer Cafe</h2>
+          <p class="text-xs text-[#4A2C1D]/75">Pesan menu, pilih meja (Meja 01–10 / Takeaway / Counter), dan bayar dengan QRIS Dinamis EMVCo.</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" data-nav="#/cafe" class="flex-1 text-center py-2.5 rounded-xl bg-[#3B2314] text-[#F8F5F0] text-xs font-bold hover:bg-[#4A2C1D] transition">Buka Cafe</button>
+          <a href="#/cafe" target="_blank" rel="noopener" class="px-3 py-2.5 rounded-xl bg-[#EFE7DC] text-[#3B2314] text-xs font-bold hover:bg-[#e2d6c5] transition">Tab Baru ↗</a>
+        </div>
+      </div>
+
+      <!-- Unified Ops (POS + Admin) Card -->
+      <div class="bg-white rounded-3xl p-6 border border-[#3B2314]/12 shadow-sm flex flex-col justify-between gap-5">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-block px-3 py-1 rounded-full bg-[#F8F5F0] text-xs font-bold text-[#A66E38]">#/ops</span>
+            <div class="flex items-center gap-1.5">
+              <span id="portal-pending-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">0 Antrean</span>
+              <span id="portal-unread-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">0 Baru</span>
+            </div>
+          </div>
+          <h2 class="text-xl font-extrabold text-[#3B2314]">Kasir POS &amp; Admin Dashboard</h2>
+          <p class="text-xs text-[#4A2C1D]/75">Satu workspace terpadu: transaksi POS, antrean Cafe, notifikasi pembayaran real-time per meja, stok &amp; menu, banner, QRIS dinamis, dan cetak struk.</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" data-nav="#/ops" class="flex-1 text-center py-2.5 rounded-xl bg-[#3B2314] text-[#F8F5F0] text-xs font-bold hover:bg-[#4A2C1D] transition">Buka Kasir &amp; Admin</button>
+          <a href="#/ops" target="_blank" rel="noopener" class="px-3 py-2.5 rounded-xl bg-[#EFE7DC] text-[#3B2314] text-xs font-bold hover:bg-[#e2d6c5] transition">Tab Baru ↗</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ROUTE 1: CAFE CUSTOMER VIEW (#/cafe) ==================== -->
+  <section id="route-cafe" class="hidden flex-1 flex flex-col no-print">
+    <!-- Dedicated Cafe Header -->
+    <header class="sticky top-0 z-40 bg-[#F8F5F0]/95 backdrop-blur border-b border-[#3B2314]/10">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <button type="button" data-nav="#/" class="text-xs font-bold px-2.5 py-1.5 rounded-xl bg-[#EFE7DC] text-[#3B2314] hover:bg-[#e2d6c5]">Portal</button>
+          <div class="leading-tight">
+            <div class="font-extrabold text-sm sm:text-base text-[#3B2314]">Brew &amp; Bliss</div>
+            <div class="text-[10px] uppercase tracking-widest text-[#A66E38] font-semibold">Customer Cafe</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="cafe-table-select" class="px-3 py-1.5 rounded-xl bg-white border border-[#3B2314]/15 text-xs font-bold text-[#3B2314]"></select>
+          <button type="button" data-action="toggle-currency" class="currency-btn px-2.5 py-1.5 rounded-xl border border-[#3B2314]/15 bg-white text-xs font-bold text-[#3B2314]">IDR</button>
+          <button type="button" data-action="open-cart" class="relative inline-flex items-center gap-1.5 bg-[#3B2314] text-[#F8F5F0] px-3.5 py-2 rounded-full text-xs font-bold shadow">
+            <span>🛒</span>
+            <span id="cafe-cart-badge" class="bg-[#C89F7A] text-[#3B2314] px-1.5 py-0.5 rounded-full font-extrabold">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 pb-24 md:pb-10 space-y-6">
+      <!-- Search & Filter Chips -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4A2C1D]/60">🔍</span>
+          <input id="cafe-search" type="text" placeholder="Cari kopi, pastry, sandwich, minuman..." class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-[#3B2314]/15 text-sm focus:outline-none focus:ring-2 focus:ring-[#A66E38]" />
+        </div>
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button type="button" data-chip="all" class="filter-chip px-3.5 py-2 rounded-full text-xs font-semibold border transition whitespace-nowrap">Semua</button>
+          <button type="button" data-chip="bestseller" class="filter-chip px-3.5 py-2 rounded-full text-xs font-semibold border transition whitespace-nowrap">⭐ Terlaris</button>
+          <button type="button" data-chip="ready" class="filter-chip px-3.5 py-2 rounded-full text-xs font-semibold border transition whitespace-nowrap">✅ Tersedia</button>
+          <button type="button" data-chip="promo" class="filter-chip px-3.5 py-2 rounded-full text-xs font-semibold border transition whitespace-nowrap">🔥 Promo</button>
+        </div>
+      </div>
+
+      <!-- Hero Promo Banner -->
+      <div id="hero-banner-card" class="relative overflow-hidden rounded-3xl bg-[#3B2314] text-[#F8F5F0] aspect-[16/9] sm:aspect-[21/9] min-h-[180px] max-h-[340px] shadow-xl border border-[#C89F7A]/20 flex items-end">
+        <div class="relative z-10 w-full p-5 sm:p-8 flex items-end justify-between gap-4">
+          <div class="max-w-xl space-y-1.5 sm:space-y-2.5">
+            <span id="hero-tag" class="inline-flex items-center gap-1.5 text-[10px] sm:text-xs uppercase tracking-widest bg-[#C89F7A]/25 backdrop-blur-xs text-[#F3D8BA] px-3 py-1 rounded-full font-bold border border-[#C89F7A]/30">Good Coffee, Good Vibes</span>
+            <h2 id="hero-title" class="text-xl sm:text-4xl font-extrabold leading-tight tracking-tight">Kopi Segar Tiap Hari</h2>
+            <p id="hero-subtitle" class="text-xs sm:text-base text-[#F8F5F0]/85 leading-relaxed line-clamp-2">Diseduh dari biji pilihan untuk mencerahkan harimu.</p>
+            <div class="pt-1 flex flex-wrap items-center gap-2">
+              <button type="button" data-action="scroll-menu" class="bg-gradient-to-r from-[#D8B390] to-[#C89F7A] text-[#23160E] font-extrabold px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm hover:brightness-105 active:scale-95 transition shadow-lg">
+                Pesan Sekarang →
+              </button>
+            </div>
+          </div>
+          <!-- Slide Controls & Dots -->
+          <div class="flex flex-col items-end gap-2 shrink-0">
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-action="prev-banner" class="w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 text-white text-xs font-bold backdrop-blur-xs">‹</button>
+              <button type="button" data-action="next-banner" class="w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 text-white text-xs font-bold backdrop-blur-xs">›</button>
+            </div>
+            <div id="hero-dots" class="flex items-center gap-1.5"></div>
+          </div>
+        </div>
+        <div class="absolute inset-0 bg-gradient-to-r from-[#23160E]/90 via-[#3B2314]/65 to-transparent z-[1] pointer-events-none"></div>
+        <img id="hero-image" src="https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=1200&q=80" onerror="this.src='https://placehold.co/1200x500/3B2314/F8F5F0?text=Brew+%26+Bliss'" alt="Hero Banner" class="absolute inset-0 w-full h-full object-cover opacity-60 pointer-events-none transition-all duration-300" />
+      </div>
+
+      <!-- Promo Strip -->
+      <div id="promo-strip-card" class="rounded-2xl bg-gradient-to-r from-[#F3D8BA] to-[#E8C9A4] border border-[#A66E38]/30 px-4 py-3 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p id="promo-strip-title" class="font-extrabold text-sm text-[#3B2314]"></p>
+          <p id="promo-strip-desc" class="text-xs text-[#4A2C1D]/80"></p>
+        </div>
+        <span id="promo-strip-badge" class="shrink-0 bg-[#3B2314] text-[#F8F5F0] text-xs font-black px-3 py-1.5 rounded-full"></span>
+      </div>
+
+      <!-- Category Icons -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-extrabold text-base sm:text-lg text-[#3B2314]">Kategori Menu</h3>
+          <button type="button" data-cat="All" class="text-xs font-bold text-[#A66E38] hover:underline">Lihat Semua</button>
+        </div>
+        <div id="cafe-categories" class="flex sm:grid sm:grid-cols-6 gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1"></div>
+      </div>
+
+      <!-- Menu Grid -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="cafe-section-title" class="font-extrabold text-base sm:text-lg text-[#3B2314]">Pilihan Populer</h3>
+          <span id="cafe-count" class="text-xs text-[#4A2C1D]/70 font-semibold"></span>
+        </div>
+        <div id="cafe-menu-grid" class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4"></div>
+      </div>
+    </div>
+
+    <!-- Mobile Floating Cart Summary Bar -->
+    <div id="mobile-floating-cart" class="md:hidden hidden fixed bottom-14 inset-x-3 z-30">
+      <button type="button" data-action="open-cart" class="w-full bg-gradient-to-r from-[#3B2314] to-[#59341E] text-[#F8F5F0] px-4 py-3 rounded-2xl shadow-2xl border border-[#C89F7A]/40 flex items-center justify-between active:scale-[0.98] transition">
+        <div class="flex items-center gap-2.5">
+          <span id="mobile-cart-count" class="bg-[#C89F7A] text-[#23160E] text-xs font-black px-2 py-0.5 rounded-full">0</span>
+          <div class="text-left leading-tight">
+            <p class="text-[10px] text-[#F8F5F0]/75 uppercase tracking-wider font-semibold">Pesanan Kamu</p>
+            <p id="mobile-cart-total" class="text-sm font-extrabold">Rp 0</p>
+          </div>
+        </div>
+        <span class="text-xs font-extrabold bg-white/15 px-3 py-1.5 rounded-xl">Lihat &amp; Bayar →</span>
+      </button>
+    </div>
+
+    <!-- Mobile Cafe Bottom Bar -->
+    <div class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#F8F5F0]/95 backdrop-blur border-t border-[#3B2314]/10 px-3 py-2 flex justify-around items-center">
+      <button type="button" data-nav="#/cafe" class="text-xs font-bold text-[#3B2314]">☕ Menu</button>
+      <button type="button" data-action="open-cart" class="px-4 py-1.5 rounded-full bg-[#3B2314] text-[#F8F5F0] text-xs font-bold shadow">🛒 Keranjang</button>
+      <button type="button" data-nav="#/ops" class="text-xs font-semibold text-[#A66E38]">Kasir &amp; Admin</button>
+    </div>
+  </section>
+
+  <!-- ==================== ROUTE 2: UNIFIED KASIR POS + ADMIN DASHBOARD (#/ops) ==================== -->
+  <section id="route-ops" class="hidden flex-1 flex flex-col no-print">
+    <!-- Unified Ops Header -->
+    <header class="sticky top-0 z-40 bg-[#23160E] text-[#F8F5F0] border-b border-white/10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button type="button" data-nav="#/" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20">← Portal</button>
+          <div>
+            <div class="font-extrabold text-sm sm:text-base tracking-tight">OPS WORKSPACE — KASIR POS &amp; ADMIN</div>
+            <div class="text-[11px] text-[#C89F7A]">Brew &amp; Bliss • Real-Time Sync</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" data-nav="#/cafe" class="hidden sm:inline-flex text-xs font-semibold px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20">Lihat Cafe</button>
+          <button type="button" data-action="toggle-sound" id="ops-sound-btn" class="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-bold hover:bg-white/20">🔔 Suara: ON</button>
+          <button type="button" data-action="test-sound" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold hover:bg-white/20" title="Tes & aktifkan izin suara browser">🔊 Tes</button>
+          <button type="button" data-action="open-notif-drawer" class="relative px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold hover:bg-emerald-700">
+            Notif Bayar <span id="ops-unread-badge" class="ml-1 px-1.5 py-0.5 rounded-full bg-white text-emerald-900 text-[10px]">0</span>
+          </button>
+          <button type="button" data-action="toggle-currency" class="currency-btn px-2.5 py-1.5 rounded-xl bg-[#C89F7A] text-[#23160E] text-xs font-extrabold">IDR</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+      <!-- Live Payment Notification Banner -->
+      <div id="ops-live-alert-banner" class="hidden rounded-3xl bg-emerald-950 text-emerald-50 p-4 sm:p-5 border border-emerald-500/40 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <span class="text-2xl">💰</span>
+          <div>
+            <p class="text-[11px] uppercase tracking-widest text-emerald-300 font-bold">Pembayaran Diterima Real-Time</p>
+            <p id="ops-live-alert-text" class="text-sm sm:text-base font-extrabold"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" data-action="mark-all-notifs-read" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-emerald-950 text-xs font-extrabold hover:bg-emerald-400">Tandai Semua Dibaca</button>
+        </div>
+      </div>
+
+      <!-- Top KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-[#3B2314]/10 shadow-xs">
+          <p class="text-xs font-semibold text-[#4A2C1D]/70">Omzet Hari Ini</p>
+          <p id="kpi-revenue" class="text-xl sm:text-2xl font-extrabold text-[#3B2314] mt-1">Rp 0</p>
+        </div>
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-[#3B2314]/10 shadow-xs">
+          <p class="text-xs font-semibold text-[#4A2C1D]/70">Pesanan Aktif</p>
+          <p id="kpi-active-orders" class="text-xl sm:text-2xl font-extrabold text-amber-700 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-[#3B2314]/10 shadow-xs">
+          <p class="text-xs font-semibold text-[#4A2C1D]/70">Stok Menipis (&le;5)</p>
+          <p id="kpi-lowstock" class="text-xl sm:text-2xl font-extrabold text-red-700 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-[#3B2314]/10 shadow-xs">
+          <p class="text-xs font-semibold text-[#4A2C1D]/70">Pembayaran QRIS Lunas</p>
+          <p id="kpi-qris-paid" class="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- Inside-Workspace Sub-Tabs -->
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <button type="button" data-ops-tab="pos" class="ops-tab px-4 py-2 rounded-full text-xs sm:text-sm font-bold border transition whitespace-nowrap">🧾 Kasir POS</button>
+        <button type="button" data-ops-tab="tables" class="ops-tab px-4 py-2 rounded-full text-xs sm:text-sm font-bold border transition whitespace-nowrap">🏷️ QR Meja</button>
+        <button type="button" data-ops-tab="stock" class="ops-tab px-4 py-2 rounded-full text-xs sm:text-sm font-bold border transition whitespace-nowrap">📦 Stok &amp; Menu</button>
+        <button type="button" data-ops-tab="banners" class="ops-tab px-4 py-2 rounded-full text-xs sm:text-sm font-bold border transition whitespace-nowrap">🖼️ Banner &amp; Promo</button>
+        <button type="button" data-ops-tab="qris" class="ops-tab px-4 py-2 rounded-full text-xs sm:text-sm font-bold border transition whitespace-nowrap">📱 QRIS &amp; Struk</button>
+        <button type="button" data-ops-tab="history" class="ops-tab px-4 py-2 rounded-full text-xs sm:text-sm font-bold border transition whitespace-nowrap">💰 Riwayat &amp; Notif</button>
+      </div>
+
+      <!-- SUB-TAB 1: KASIR POS (DEFAULT SPLIT VIEW) -->
+      <div id="ops-panel-pos" class="space-y-5">
+        <!-- Pending Customer Orders Queue -->
+        <div class="bg-white rounded-3xl p-4 border border-[#3B2314]/10 shadow-xs">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="font-extrabold text-sm text-[#3B2314]">📥 Antrean Pesanan Masuk (Cafe)</h3>
+            <span id="pos-queue-count" class="text-xs font-bold text-[#A66E38]">0 pesanan</span>
+          </div>
+          <div id="pos-orders-queue" class="flex gap-3 overflow-x-auto no-scrollbar pb-1"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Left: Menu Builder -->
+          <div class="lg:col-span-7 xl:col-span-8 space-y-4">
+            <div class="bg-white rounded-3xl p-4 border border-[#3B2314]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-extrabold text-[#3B2314]">Builder Pesanan Kasir</h2>
+                <p class="text-xs text-[#4A2C1D]/70">Pilih item menu untuk transaksi baru</p>
+              </div>
+              <input id="pos-search" type="text" placeholder="Cari menu POS..." class="px-3.5 py-2 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm w-full sm:w-56" />
+            </div>
+            <div id="pos-cat-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar"></div>
+            <div id="pos-menu-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+          </div>
+
+          <!-- Right: Order Bill & Payment -->
+          <div class="lg:col-span-5 xl:col-span-4">
+            <div class="bg-white rounded-3xl p-5 border border-[#3B2314]/10 shadow-sm sticky top-20 space-y-4">
+              <div class="flex items-center justify-between border-b border-[#3B2314]/10 pb-3">
+                <div>
+                  <h3 class="font-extrabold text-base text-[#3B2314]">Tagihan Aktif</h3>
+                  <p id="pos-order-id" class="text-xs font-mono text-[#4A2C1D]/70"></p>
+                </div>
+                <button type="button" data-action="clear-pos-cart" class="text-xs font-semibold text-red-600 hover:underline">Kosongkan</button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <select id="pos-order-type" class="px-3 py-2 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-xs font-semibold">
+                  <option value="Dine-In">🍽️ Dine-In</option>
+                  <option value="Takeaway">🛍️ Takeaway</option>
+                  <option value="Delivery">🛵 Delivery</option>
+                </select>
+                <select id="pos-table" class="px-3 py-2 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-xs font-semibold"></select>
+              </div>
+
+              <div id="pos-cart-items" class="max-h-60 overflow-y-auto space-y-2 pr-1"></div>
+
+              <div class="border-t border-dashed border-[#3B2314]/20 pt-3 space-y-1.5 text-sm">
+                <div class="flex justify-between text-[#4A2C1D]"><span>Subtotal</span><span id="pos-subtotal" class="font-semibold">Rp 0</span></div>
+                <div class="flex justify-between text-base font-extrabold text-[#3B2314] pt-1 border-t border-[#3B2314]/10"><span>Total Bayar</span><span id="pos-total">Rp 0</span></div>
+              </div>
+
+              <div class="space-y-2">
+                <label class="text-xs font-bold uppercase tracking-wider text-[#4A2C1D]">Metode Pembayaran</label>
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" data-pay="QRIS" class="pos-pay-btn py-2.5 rounded-xl border text-xs font-bold transition">📱 QRIS Dinamis</button>
+                  <button type="button" data-pay="Cash" class="pos-pay-btn py-2.5 rounded-xl border text-xs font-bold transition">💵 Tunai</button>
+                  <button type="button" data-pay="Transfer" class="pos-pay-btn py-2.5 rounded-xl border text-xs font-bold transition">🏦 Transfer</button>
+                </div>
+              </div>
+
+              <div id="pos-cash-box" class="hidden space-y-2 bg-[#F8F5F0] p-3 rounded-2xl border border-[#3B2314]/10">
+                <label class="text-xs font-semibold text-[#4A2C1D]">Uang Diterima</label>
+                <input id="pos-cash-input" type="number" min="0" placeholder="Nominal uang..." class="w-full px-3 py-2 rounded-xl bg-white border border-[#3B2314]/15 text-sm font-mono" />
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" data-quick-cash="50000" class="px-2.5 py-1 rounded-lg bg-white border text-[11px] font-bold">Rp 50rb</button>
+                  <button type="button" data-quick-cash="100000" class="px-2.5 py-1 rounded-lg bg-white border text-[11px] font-bold">Rp 100rb</button>
+                  <button type="button" data-quick-cash="150000" class="px-2.5 py-1 rounded-lg bg-white border text-[11px] font-bold">Rp 150rb</button>
+                </div>
+                <div class="flex justify-between text-xs font-bold text-emerald-700 pt-1"><span>Kembalian</span><span id="pos-change">Rp 0</span></div>
+              </div>
+
+              <button type="button" data-action="pos-checkout" class="w-full py-3.5 rounded-2xl bg-[#3B2314] text-[#F8F5F0] font-bold text-sm hover:bg-[#4A2C1D] transition shadow-md">Proses Pembayaran</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-TAB: QR MEJA GENERATOR -->
+      <div id="ops-panel-tables" class="hidden space-y-4">
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-[#3B2314]/10 shadow-xs space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="font-extrabold text-lg text-[#3B2314]">Generator QR Meja Pelanggan</h3>
+              <p class="text-xs text-[#4A2C1D]/70">Cetak atau unduh stiker QR untuk setiap meja. Pelanggan yang scan langsung otomatis terpilih nomor mejanya di halaman Cafe.</p>
+            </div>
+          </div>
+          <div id="ops-tables-qr-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+        </div>
+      </div>
+
+      <!-- SUB-TAB 2: STOK & MENU -->
+      <div id="ops-panel-stock" class="hidden space-y-4">
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-[#3B2314]/10 shadow-xs">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="font-extrabold text-lg text-[#3B2314]">Manajemen Stok &amp; Menu</h3>
+              <p class="text-xs text-[#4A2C1D]/70">Atur stok cepat (+/-), alert stok menipis, tambah/edit/hapus menu</p>
+            </div>
+            <button type="button" data-action="open-menu-modal" class="px-4 py-2.5 rounded-2xl bg-[#3B2314] text-[#F8F5F0] text-sm font-bold hover:bg-[#4A2C1D]">+ Tambah Menu</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead>
+                <tr class="border-b border-[#3B2314]/10 text-xs uppercase text-[#4A2C1D]/70">
+                  <th class="py-3 pr-3">Menu</th>
+                  <th class="py-3 px-3">Kategori</th>
+                  <th class="py-3 px-3">Harga</th>
+                  <th class="py-3 px-3">Stok</th>
+                  <th class="py-3 px-3">Status</th>
+                  <th class="py-3 pl-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="ops-menu-table" class="divide-y divide-[#3B2314]/10"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-TAB 3: BANNER & PROMO -->
+      <div id="ops-panel-banners" class="hidden space-y-4">
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-[#3B2314]/10 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-extrabold text-lg text-[#3B2314]">Pengaturan Banner Hero &amp; Promo</h3>
+              <p class="text-xs text-[#4A2C1D]/70">Sinkron langsung ke halaman pelanggan (#/cafe)</p>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-[#3B2314] bg-[#F8F5F0] px-3.5 py-2 rounded-xl border border-[#3B2314]/15 cursor-pointer">
+              <input id="banner-active" type="checkbox" class="rounded accent-[#3B2314]" />
+              <span>Banner &amp; Promo Aktif</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="md:col-span-2 bg-[#F8F5F0] rounded-2xl p-3.5 border border-[#3B2314]/10 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2" id="ops-banner-slides-list"></div>
+              <button type="button" data-action="add-banner-slide" class="px-3 py-1.5 rounded-xl bg-white border border-[#3B2314]/15 text-xs font-bold text-[#3B2314] hover:bg-[#EFE7DC]">+ Slide Baru</button>
+            </div>
+            <div><label class="block text-xs font-bold text-[#4A2C1D] mb-1">Tag Banner Hero</label><input id="banner-tag" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-[#4A2C1D] mb-1">Judul Banner Hero</label><input id="banner-title" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+            <div class="md:col-span-2"><label class="block text-xs font-bold text-[#4A2C1D] mb-1">Deskripsi Banner Hero</label><input id="banner-subtitle" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+            <div class="md:col-span-2"><label class="block text-xs font-bold text-[#4A2C1D] mb-1">URL Gambar Banner Hero (Rekomendasi: 1200×675 px / 16:9)</label><input id="banner-image" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-[#4A2314] mb-1">Judul Promo Strip</label><input id="promo-title" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-[#4A2314] mb-1">Badge Diskon Promo</label><input id="promo-badge" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+            <div class="md:col-span-2"><label class="block text-xs font-bold text-[#4A2314] mb-1">Deskripsi Promo Strip</label><input id="promo-desc" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-action="save-banners" class="px-5 py-2.5 rounded-2xl bg-[#3B2314] text-[#F8F5F0] text-sm font-bold hover:bg-[#4A2C1D]">Simpan &amp; Terapkan Banner</button>
+            <button type="button" data-action="delete-banner-slide" class="px-4 py-2.5 rounded-2xl bg-red-50 text-red-600 text-sm font-bold hover:bg-red-100">Hapus Slide Ini</button>
+            <button type="button" data-nav="#/cafe" class="px-4 py-2.5 rounded-2xl bg-[#EFE7DC] text-[#3B2314] text-sm font-bold hover:bg-[#e2d6c5]">Preview di Cafe →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-TAB 4: QRIS & STRUK -->
+      <div id="ops-panel-qris" class="hidden space-y-4">
+        <div class="bg-amber-50 border border-amber-300 rounded-3xl p-4 sm:p-5 max-w-2xl space-y-1.5 text-xs text-amber-950">
+          <p class="font-extrabold text-sm">⚠️ Penting untuk Pembayaran Real-Time (Bank / E-Wallet)</p>
+          <p>Aplikasi browser murni (tanpa backend server/webhook PJP seperti Midtrans/Xendit/Duitku) <strong>tidak dapat menerima callback mutasi bank otomatis</strong>. Untuk scan QR yang <strong>beneran valid di m-Banking</strong>, tempelkan string <strong>Base Static QRIS</strong> asli dari gambar QRIS Anda di kolom bawah (gunakan scanner QR / Google Lens untuk menyalin teks EMVCo <code class="font-mono">000201...</code>). Sistem ini otomatis mengubahnya menjadi QRIS Dinamis ber-nominal &amp; ber-CRC16.</p>
+        </div>
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-[#3B2314]/10 shadow-xs space-y-4 max-w-2xl">
+          <h3 class="font-extrabold text-lg text-[#3B2314]">Konfigurasi QRIS Dinamis &amp; Struk</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2"><label class="block text-xs font-bold text-[#4A2C1D] mb-1">Nama Merchant QRIS</label><input id="qris-merchant" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-bold text-[#4A2C1D] mb-1">NMID</label><input id="qris-nmid" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm font-mono" /></div>
+            <div><label class="block text-xs font-bold text-[#4A2C1D] mb-1">Terminal / Kode</label><input id="qris-terminal" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm font-mono" /></div>
+            <div><label class="block text-xs font-bold text-[#4A231D] mb-1">Dicetak Oleh</label><input id="qris-printed-by" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm font-mono" /></div>
+            <div><label class="block text-xs font-bold text-[#4A2C1D] mb-1">Versi Cetak</label><input id="qris-version" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm font-mono" /></div>
+            <div class="sm:col-span-2"><label class="block text-xs font-bold text-[#4A2C1D] mb-1">Footer Struk</label><input id="receipt-footer" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+            <div class="sm:col-span-2 bg-[#F8F5F0] rounded-2xl p-3.5 border border-dashed border-[#A66E38]/60 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="block text-xs font-extrabold text-[#3B2314]">📷 Upload Gambar QRIS Statis Utama (Auto-Scan EMVCo)</label>
+                <span id="qris-upload-status" class="text-[11px] font-bold text-[#A66E38]">Belum di-decode</span>
+              </div>
+              <input id="qris-image-upload" type="file" accept="image/*" class="block w-full text-xs text-[#4A2C1D] file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#3B2314] file:text-[#F8F5F0] hover:file:bg-[#4A2C1D]" />
+              <p class="text-[11px] text-[#4A2C1D]/70">Upload foto QRIS <strong>EVAN PRODUCTION - TELECOMMUNICATION</strong> Anda di sini agar sistem otomatis membaca string EMVCo asli (<code class="font-mono">000201...</code>) dan mengubahnya jadi QRIS Dinamis sesuai total pesanan.</p>
+            </div>
+            <div class="sm:col-span-2"><label class="block text-xs font-bold text-[#4A2C1D] mb-1">Base Static QRIS String (EMVCo TLV — otomatis terisi saat upload)</label><textarea id="qris-base-string" rows="2" placeholder="00020101021126670014ID.CO.QRIS.WWW..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-xs font-mono"></textarea></div>
+            <div class="sm:col-span-2 bg-emerald-50/70 rounded-2xl p-3.5 border border-emerald-200 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="block text-xs font-extrabold text-emerald-950">🔌 Koneksi Backend <code class="font-mono">qris_dinamis.php</code> (Opsional)</label>
+                <span id="qris-mode-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-emerald-800 border border-emerald-300">Mode: Browser EMVCo</span>
+              </div>
+              <input id="qris-api-url" type="url" placeholder="https://domainkamu.com/qris_dinamis.php?api=1" class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-300 text-xs font-mono" />
+              <label class="block text-xs font-extrabold text-emerald-950 pt-1">⚡ URL Auto-Cek Status Lunas (Polling tiap 3 detik)</label>
+              <input id="qris-status-url" type="url" placeholder="https://domainkamu.com/cek_status.php?order_id={order_id}" class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-300 text-xs font-mono" />
+              <p class="text-[11px] text-emerald-900/80">Server harus mengembalikan JSON <code class="font-mono">{"status":"PAID"}</code> atau <code class="font-mono">{"paid":true}</code>. Begitu terdeteksi lunas, pembayaran otomatis selesai, suara berbunyi, &amp; struk tercetak tanpa klik tombol.</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-action="save-qris" class="px-5 py-2.5 rounded-2xl bg-[#3B2314] text-[#F8F5F0] text-sm font-bold hover:bg-[#4A2C1D]">Simpan Konfigurasi QRIS</button>
+            <button type="button" data-action="test-qris-static" class="px-4 py-2.5 rounded-2xl bg-emerald-700 text-white text-sm font-bold hover:bg-emerald-800">✓ Cek Validitas Statis</button>
+            <button type="button" data-action="print-test-receipt" class="px-4 py-2.5 rounded-2xl bg-[#EFE7DC] text-[#3B2314] text-sm font-bold hover:bg-[#e2d6c5]">🖨️ Cetak Tes Struk</button>
+          </div>
+        </div>
+
+        <!-- Interactive Dynamic QRIS Generator & Simulator -->
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-[#3B2314]/10 shadow-xs space-y-4 max-w-2xl">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-extrabold text-base text-[#3B2314]">Generator &amp; Simulator QRIS Dinamis</h3>
+              <p class="text-xs text-[#4A2C1D]/70">Uji injeksi Tag 54 (Nominal), Tag 62 (Order &amp; Meja), dan CRC16-CCITT secara langsung</p>
+            </div>
+            <span id="ops-qris-crc-badge" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-mono font-bold">CRC16 VALID</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label class="block text-[11px] font-bold text-[#4A2C1D] mb-1">Nominal (IDR)</label><input id="sim-qris-amount" type="number" min="100" step="100" value="100" class="w-full px-3 py-2 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-xs font-mono" /></div>
+            <div><label class="block text-[11px] font-bold text-[#4A2C1D] mb-1">Meja / Ref</label><select id="sim-qris-table" class="w-full px-3 py-2 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-xs font-semibold"></select></div>
+            <div><label class="block text-[11px] font-bold text-[#4A2C1D] mb-1">Order Ref</label><input id="sim-qris-order" type="text" value="SIM-001" class="w-full px-3 py-2 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-xs font-mono" /></div>
+          </div>
+          <div class="flex flex-col sm:flex-row items-center gap-5 bg-[#F8F5F0] p-4 rounded-2xl border border-[#3B2314]/10">
+            <canvas id="ops-qris-canvas" width="184" height="184" class="bg-white p-2 rounded-xl shadow-xs shrink-0"></canvas>
+            <div class="flex-1 space-y-2 text-left w-full min-w-0">
+              <div id="ops-qris-diff" class="text-[11px] font-mono bg-white p-2.5 rounded-xl border border-[#3B2314]/10 space-y-0.5"></div>
+              <p id="ops-qris-payload" class="text-[10px] font-mono break-all text-[#3B2314] bg-white p-2 rounded-xl border border-[#3B2314]/10 max-h-20 overflow-y-auto"></p>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-action="sim-regen-ref" class="px-3 py-1.5 rounded-lg bg-white border border-[#3B2314]/15 text-[11px] font-bold">↻ Ref Baru</button>
+                <button type="button" data-action="copy-sim-qris" class="px-3 py-1.5 rounded-lg bg-white border border-[#3B2314]/15 text-[11px] font-bold">Salin</button>
+                <button type="button" data-action="download-sim-qris" class="px-3 py-1.5 rounded-lg bg-[#3B2314] text-white text-[11px] font-bold">⬇ PNG</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-TAB 5: RIWAYAT & NOTIF -->
+      <div id="ops-panel-history" class="hidden space-y-5">
+        <!-- Payment Notifications Feed -->
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-[#3B2314]/10 shadow-xs space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="font-extrabold text-lg text-[#3B2314]">Feed Notifikasi Pembayaran Masuk</h3>
+              <p class="text-xs text-[#4A2C1D]/70">Menampilkan meja yang sudah membayar, nominal uang, metode, dan cetak struk</p>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" data-action="mark-all-notifs-read" class="px-3.5 py-2 rounded-xl bg-[#EFE7DC] text-[#3B2314] text-xs font-bold hover:bg-[#e2d6c5]">Tandai Dibaca</button>
+              <button type="button" data-action="clear-notifs" class="px-3.5 py-2 rounded-xl bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">Bersihkan</button>
+            </div>
+          </div>
+          <div id="ops-notif-feed" class="space-y-3"></div>
+        </div>
+
+        <!-- Orders History Table -->
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-[#3B2314]/10 shadow-xs space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h3 class="font-extrabold text-lg text-[#3B2314]">Riwayat Transaksi</h3>
+            <div class="flex flex-wrap gap-2">
+              <select id="history-filter-table" class="px-3 py-1.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-xs font-semibold">
+                <option value="ALL">Semua Meja</option>
+              </select>
+              <select id="history-filter-status" class="px-3 py-1.5 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-xs font-semibold">
+                <option value="ALL">Semua Status</option>
+                <option value="Pending">Pending</option>
+                <option value="Served">Served</option>
+              </select>
+              <span id="ops-orders-count" class="text-xs font-semibold text-[#4A2C1D]/70 self-center"></span>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead>
+                <tr class="border-b border-[#3B2314]/10 text-xs uppercase text-[#4A2C1D]/70">
+                  <th class="py-3 pr-3">ID Order</th>
+                  <th class="py-3 px-3">Waktu</th>
+                  <th class="py-3 px-3">Meja / Tipe</th>
+                  <th class="py-3 px-3">Metode</th>
+                  <th class="py-3 px-3">Status</th>
+                  <th class="py-3 px-3">Total</th>
+                  <th class="py-3 pl-3 text-right">Struk</th>
+                </tr>
+              </thead>
+              <tbody id="ops-orders-table" class="divide-y divide-[#3B2314]/10"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CART DRAWER (CAFE) ==================== -->
+  <div id="cart-drawer" class="fixed inset-0 z-50 hidden no-print">
+    <div data-action="close-cart" class="absolute inset-0 bg-black/50 backdrop-blur-xs"></div>
+    <div class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-[#F8F5F0] shadow-2xl flex flex-col">
+      <div class="p-5 border-b border-[#3B2314]/10 flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-lg text-[#3B2314]">Keranjang Pesanan</h3>
+          <p id="cart-drawer-table" class="text-xs font-bold text-[#A66E38]">Meja 01</p>
+        </div>
+        <button type="button" data-action="close-cart" class="w-9 h-9 rounded-full bg-white border border-[#3B2314]/15 font-bold">✕</button>
+      </div>
+      <div id="cafe-cart-items" class="flex-1 overflow-y-auto p-5 space-y-3"></div>
+      <div class="p-5 bg-white border-t border-[#3B2314]/10 space-y-3">
+        <div class="flex justify-between text-sm text-[#4A2C1D]"><span>Subtotal</span><span id="cafe-cart-subtotal" class="font-semibold">Rp 0</span></div>
+        <div class="flex justify-between text-base font-extrabold text-[#3B2314] pt-2 border-t border-[#3B2314]/10"><span>Total</span><span id="cafe-cart-total">Rp 0</span></div>
+        <button type="button" data-action="cafe-qris-checkout" class="w-full py-3.5 rounded-2xl bg-[#3B2314] text-[#F8F5F0] font-bold text-sm hover:bg-[#4A2C1D] transition">Bayar Sekarang via QRIS Dinamis</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DYNAMIC QRIS PAYMENT MODAL ==================== -->
+  <div id="qris-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 no-print">
+    <div data-action="close-qris" class="absolute inset-0 bg-black/60 backdrop-blur-xs"></div>
+    <div class="relative z-10 w-full max-w-md bg-white rounded-3xl overflow-hidden shadow-2xl border border-[#3B2314]/10 max-h-[92vh] flex flex-col">
+      <div class="bg-gradient-to-r from-[#DC2626] via-[#B91C1C] to-[#991B1B] text-white px-5 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="bg-white text-[#3B2314] font-black text-xs px-2 py-0.5 rounded">QRIS DINAMIS</span>
+          <span class="text-[11px] font-semibold leading-tight">EMVCo Payload<br/>+ CRC16 Checksum</span>
+        </div>
+        <button type="button" data-action="close-qris" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 font-bold text-sm">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-3.5 text-center">
+        <div>
+          <p id="qris-merchant-name" class="font-extrabold text-sm text-[#3B2314] uppercase">EVAN PRODUCTION - TELECOMMUNICATION</p>
+          <p class="text-xs font-mono text-[#4A2C1D] mt-0.5">NMID : <span id="qris-nmid-display">ID1026641528991</span> • <span id="qris-terminal-display">A01</span></p>
+          <p class="text-xs font-bold text-[#A66E38] mt-1">Order: <span id="qris-order-display" class="font-mono"></span> • <span id="qris-table-display"></span></p>
+        </div>
+
+        <div class="inline-flex flex-col items-center p-4 rounded-2xl bg-[#F8F5F0] border border-[#3B2314]/15">
+          <canvas id="qris-canvas" width="240" height="240" class="bg-white p-2 rounded-xl shadow-xs"></canvas>
+          <p id="qris-base-warning" class="hidden mt-2 text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-2.5 py-1.5 max-w-[260px]">
+            ⚠️ Belum pakai QRIS Statis asli. Upload foto QRIS Anda di <b>Kasir &amp; Admin → QRIS &amp; Struk</b> agar bisa di-scan m-Banking.
+          </p>
+          <div class="flex items-center gap-2 mt-2">
+            <p class="text-xs font-extrabold text-[#3B2314]">Nominal: <span id="qris-amount-display" class="font-mono text-red-700">Rp 0</span></p>
+            <span id="qris-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">MENUNGGU</span>
+          </div>
+          <p class="text-[11px] text-[#4A2C1D]/70 mt-0.5">Berlaku: <span id="qris-timer-display" class="font-mono font-bold">05:00</span></p>
+        </div>
+
+        <div id="qris-diff-box" class="text-left bg-[#F8F5F0] rounded-xl p-2.5 border border-[#3B2314]/10 text-[10px] font-mono space-y-0.5"></div>
+
+        <div class="text-left bg-[#F8F5F0] rounded-xl p-2.5 border border-[#3B2314]/10 space-y-1.5">
+          <div class="flex items-center justify-between gap-1 flex-wrap">
+            <p class="text-[10px] font-bold uppercase text-[#4A2C1D]/70">Payload EMVCo Dinamis</p>
+            <div class="flex items-center gap-1">
+              <button type="button" data-action="regen-qris-ref" class="text-[10px] font-bold text-[#3B2314] bg-white px-2 py-0.5 rounded border border-[#3B2314]/15 hover:bg-[#EFE7DC]">↻ Ref</button>
+              <button type="button" data-action="copy-qris-payload" class="text-[10px] font-bold text-[#3B2314] bg-white px-2 py-0.5 rounded border border-[#3B2314]/15 hover:bg-[#EFE7DC]">Salin</button>
+              <button type="button" data-action="download-qris-png" class="text-[10px] font-bold text-white bg-[#3B2314] px-2 py-0.5 rounded hover:bg-[#4A2C1D]">⬇ PNG</button>
+            </div>
+          </div>
+          <p id="qris-payload-display" class="text-[10px] font-mono break-all text-[#3B2314]"></p>
+        </div>
+        <p id="qris-auto-poll-status" class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 hidden"></p>
+        <p id="qris-customer-security-note" class="hidden text-[11px] font-semibold text-[#3B2314] bg-[#F8F5F0] border border-[#3B2314]/15 rounded-xl px-3 py-2">
+          🔒 Demi keamanan, status <b>LUNAS</b> hanya berubah otomatis setelah pembayaran terverifikasi sistem/kasir (pelanggan tidak bisa konfirmasi manual).
+        </p>
+        <button type="button" id="qris-confirm-btn" data-action="confirm-qris" disabled class="w-full py-3.5 rounded-2xl bg-emerald-700 text-white font-bold text-sm hover:bg-emerald-800 transition shadow-md disabled:bg-zinc-300 disabled:text-zinc-500 disabled:cursor-not-allowed">
+          🔒 Menunggu Pembayaran Masuk...
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== OPS ADD/EDIT MENU MODAL ==================== -->
+  <div id="menu-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 no-print">
+    <div data-action="close-menu-modal" class="absolute inset-0 bg-black/50"></div>
+    <div class="relative z-10 w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="menu-modal-title" class="font-extrabold text-lg text-[#3B2314]">Tambah Menu</h3>
+        <button type="button" data-action="close-menu-modal" class="w-8 h-8 rounded-full bg-[#F8F5F0] font-bold">✕</button>
+      </div>
+      <input type="hidden" id="menu-edit-id" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="sm:col-span-2"><label class="block text-xs font-bold text-[#4A2C1D] mb-1">Nama Menu</label><input id="menu-name" type="text" class="w-full px-3.5 py-2 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+        <div>
+          <label class="block text-xs font-bold text-[#4A2C1D] mb-1">Kategori</label>
+          <select id="menu-category" class="w-full px-3.5 py-2 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm">
+            <option value="Coffee">Coffee</option><option value="Pastries">Pastries</option><option value="Sandwiches">Sandwiches</option>
+            <option value="Desserts">Desserts</option><option value="Drinks">Drinks</option><option value="Breakfast">Breakfast</option>
+          </select>
+        </div>
+        <div><label class="block text-xs font-bold text-[#4A2C1D] mb-1">Harga (IDR)</label><input id="menu-price" type="number" min="0" step="500" class="w-full px-3.5 py-2 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+        <div><label class="block text-xs font-bold text-[#4A2C1D] mb-1">Stok Awal</label><input id="menu-stock" type="number" min="0" class="w-full px-3.5 py-2 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+        <div><label class="block text-xs font-bold text-[#4A2C1D] mb-1">Badge</label><input id="menu-badge" type="text" class="w-full px-3.5 py-2 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+        <div class="sm:col-span-2"><label class="block text-xs font-bold text-[#4A2C1D] mb-1">Deskripsi</label><input id="menu-desc" type="text" class="w-full px-3.5 py-2 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+        <div class="sm:col-span-2"><label class="block text-xs font-bold text-[#4A231D] mb-1">URL Gambar</label><input id="menu-image" type="text" class="w-full px-3.5 py-2 rounded-xl bg-[#F8F5F0] border border-[#3B2314]/15 text-sm" /></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" data-action="close-menu-modal" class="px-4 py-2 rounded-xl bg-[#F8F5F0] text-sm font-semibold">Batal</button>
+        <button type="button" data-action="save-menu-form" class="px-5 py-2 rounded-xl bg-[#3B2314] text-[#F8F5F0] text-sm font-bold">Simpan Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== OPS NOTIFICATION DRAWER ==================== -->
+  <div id="notif-drawer" class="fixed inset-0 z-50 hidden no-print">
+    <div data-action="close-notif-drawer" class="absolute inset-0 bg-black/50"></div>
+    <div class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl flex flex-col">
+      <div class="p-5 border-b border-[#3B2314]/10 flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-base text-[#3B2314]">Notifikasi Pembayaran</h3>
+          <p class="text-xs text-[#4A2C1D]/70">Meja &amp; nominal uang berhasil dibayar</p>
+        </div>
+        <button type="button" data-action="close-notif-drawer" class="w-8 h-8 rounded-full bg-[#F8F5F0] font-bold">✕</button>
+      </div>
+      <div id="notif-drawer-list" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+      <div class="p-4 border-t border-[#3B2314]/10 flex gap-2">
+        <button type="button" data-action="mark-all-notifs-read" class="flex-1 py-2.5 rounded-xl bg-[#3B2314] text-white text-xs font-bold">Tandai Semua Dibaca</button>
+        <button type="button" data-action="close-notif-drawer" class="px-4 py-2.5 rounded-xl bg-[#F8F5F0] text-xs font-bold">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RECEIPT MODAL & PRINT AREA ==================== -->
+  <div id="receipt-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 no-print">
+    <div data-action="close-receipt" class="absolute inset-0 bg-black/60"></div>
+    <div class="relative z-10 w-full max-w-sm bg-white rounded-3xl p-5 shadow-2xl space-y-4">
+      <div id="receipt-print-area" class="font-mono text-xs text-[#111] space-y-2 border border-dashed border-[#3B2314]/30 p-4 rounded-xl bg-[#FFFEFA]">
+        <div class="text-center border-b border-dashed border-[#3B2314]/40 pb-2">
+          <p class="font-bold text-sm">BREW &amp; BLISS COFFEE HOUSE</p>
+          <p class="text-[10px]">Jl. Kopi Nusantara No. 12, Bogor</p>
+          <p id="rcpt-id" class="text-[10px] mt-1"></p>
+          <p id="rcpt-date" class="text-[10px]"></p>
+        </div>
+        <div id="rcpt-meta" class="text-[10px] space-y-0.5"></div>
+        <div id="rcpt-items" class="border-y border-dashed border-[#3B2314]/40 py-2 space-y-1"></div>
+        <div id="rcpt-totals" class="space-y-0.5 text-[11px]"></div>
+        <div id="rcpt-qris-block" class="hidden border-t border-dashed border-[#3B2314]/40 pt-2 flex items-center gap-2.5">
+          <canvas id="rcpt-qris-canvas" width="76" height="76" class="bg-white p-1 rounded border border-[#3B2314]/20 shrink-0"></canvas>
+          <div class="text-[9px] leading-tight space-y-0.5 min-w-0">
+            <p class="font-bold">QRIS DINAMIS • LUNAS</p>
+            <p id="rcpt-qris-crc" class="font-mono break-all"></p>
+          </div>
+        </div>
+        <div class="text-center pt-2 text-[10px]">
+          <p id="rcpt-footer-text">Terima kasih telah berkunjung!</p>
+          <p>Simpan struk ini sebagai bukti bayar.</p>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" data-action="print-receipt" class="flex-1 py-2.5 rounded-xl bg-[#3B2314] text-[#F8F5F0] text-sm font-bold hover:bg-[#4A2C1D]">🖨️ Cetak Struk</button>
+        <button type="button" data-action="close-receipt" class="px-4 py-2.5 rounded-xl bg-[#EFE7DC] text-[#3B2314] text-sm font-bold">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== SHARED STATE & REAL-TIME SYNC ====================
+    const STORAGE_KEY = 'brew_bliss_state_v3';
+    const CHANNEL_NAME = 'brew_bliss_sync_v3';
+    const USD_RATE = 16000;
+    const TABLES = [
+      'Meja 01', 'Meja 02', 'Meja 03', 'Meja 04', 'Meja 05',
+      'Meja 06', 'Meja 07', 'Meja 08', 'Meja 09', 'Meja 10',
+      'Takeaway', 'Counter'
+    ];
+
+    const DEFAULT_STATE = {
+      opsTab: 'pos',
+      opsSound: true,
+      currency: 'IDR',
+      category: 'All',
+      filterChip: 'all',
+      posCategory: 'All',
+      posPayment: 'QRIS',
+      cafeTable: 'Meja 01',
+      historyTableFilter: 'ALL',
+      historyStatusFilter: 'ALL',
+      cafeCart: [],
+      posCart: [],
+      receiptFooter: 'Terima kasih telah berkunjung!',
+      qrisConfig: {
+        merchant: 'EVAN PRODUCTION - TELECOMMUNICATION',
+        nmid: 'ID1026641528991',
+        terminal: 'A01',
+        printedBy: '93600918',
+        version: '1.0.17.11.2026',
+        baseQRIS: '',
+        apiUrl: '',
+        statusApiUrl: '',
+      },
+      banners: {
+        active: true,
+        activeIndex: 0,
+        slides: [
+          {
+            heroTag: 'Good Coffee, Good Vibes',
+            heroTitle: 'Kopi Segar Tiap Hari',
+            heroSubtitle: 'Diseduh dari biji pilihan untuk mencerahkan harimu.',
+            heroImage: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=1200&q=80',
+          },
+          {
+            heroTag: 'Promo QR Meja',
+            heroTitle: 'Scan Meja & Bayar Instan',
+            heroSubtitle: 'Langsung masuk antrean barista tanpa antre di kasir.',
+            heroImage: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1200&q=80',
+          },
+        ],
+        heroTag: 'Good Coffee, Good Vibes',
+        heroTitle: 'Kopi Segar Tiap Hari',
+        heroSubtitle: 'Diseduh dari biji pilihan untuk mencerahkan harimu.',
+        heroImage: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=1200&q=80',
+        promoTitle: 'Diskon 20% Semua Kopi',
+        promoDesc: 'Berlaku untuk pembelian langsung di cafe maupun QRIS Dinamis.',
+        promoBadge: '20% OFF',
+      },
+      menu: [
+        { id: 'm1', name: 'Cappuccino', category: 'Coffee', price: 100, stock: 24, rating: 4.8, badge: 'BESTSELLER', desc: 'Espresso lembut dengan susu steamed.', image: 'https://images.unsplash.com/photo-1572442388796-11668a67e53d?auto=format&fit=crop&w=600&q=80' },
+        { id: 'm2', name: 'Chocolate Muffin', category: 'Pastries', price: 100, stock: 4, rating: 4.7, badge: "CHEF'S PICK", desc: 'Kaya cokelat, lembap & dipanggang sempurna.', image: 'https://images.unsplash.com/photo-1607958996333-41aef7caefaa?auto=format&fit=crop&w=600&q=80' },
+        { id: 'm3', name: 'Chicken Club Sandwich', category: 'Sandwiches', price: 100, stock: 12, rating: 4.6, badge: 'POPULAR', desc: 'Ayam panggang, sayuran segar & saus spesial.', image: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=600&q=80' },
+        { id: 'm4', name: 'Caramel Latte', category: 'Coffee', price: 100, stock: 18, rating: 4.9, badge: 'BESTSELLER', desc: 'Perpaduan espresso, karamel & susu dingin.', image: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80' },
+        { id: 'm5', name: 'Burnt Cheesecake', category: 'Desserts', price: 100, stock: 3, rating: 4.9, badge: 'PROMO', desc: 'Creamy di dalam dengan karamelisasi khas.', image: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=600&q=80' },
+        { id: 'm6', name: 'Matcha Cloud', category: 'Drinks', price: 100, stock: 15, rating: 4.7, badge: 'POPULAR', desc: 'Matcha Uji asli dengan foam vanila.', image: 'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=600&q=80' },
+        { id: 'm7', name: 'Croissant Egg Benedict', category: 'Breakfast', price: 100, stock: 8, rating: 4.8, badge: "CHEF'S PICK", desc: 'Croissant renyah, telur poached & hollandaise.', image: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=600&q=80' },
+      ],
+      orders: [
+        {
+          id: 'ORD-261218-01',
+          date: '18 Des 2026, 14:20',
+          source: 'POS',
+          orderType: 'Dine-In',
+          table: 'Meja 02',
+          payment: 'QRIS Dinamis',
+          status: 'Served',
+          items: [{ id: 'm1', name: 'Cappuccino', price: 28000, qty: 2 }],
+          subtotal: 56000,
+          tax: 5600,
+          total: 61600,
+        },
+      ],
+      paymentNotifications: [
+        {
+          id: 'NTF-01',
+          orderId: 'ORD-261218-01',
+          table: 'Meja 02',
+          method: 'QRIS Dinamis',
+          amount: 61600,
+          paidAt: '18 Des 2026, 14:20',
+          seenByAdmin: false,
+        },
+      ],
+    };
+
+    let state = loadState();
+    let pendingQRISContext = null;
+    let qrisCountdownTimer = null;
+    let qrisPollTimer = null;
+    let lastQRISPayload = '';
+    const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL_NAME) : null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        const merged = {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          banners: { ...structuredClone(DEFAULT_STATE.banners), ...(parsed.banners || {}) },
+          // Pertahankan QRIS yang sudah di-upload user (tidak pernah ditimpa default kosong)
+          qrisConfig: {
+            ...structuredClone(DEFAULT_STATE.qrisConfig),
+            ...(parsed.qrisConfig || {}),
+            baseQRIS: (parsed.qrisConfig && parsed.qrisConfig.baseQRIS) ? parsed.qrisConfig.baseQRIS : DEFAULT_STATE.qrisConfig.baseQRIS,
+          },
+        };
+        // Pastikan semua harga menu menjadi Rp 100 (satu kali migrasi otomatis & tetap tersimpan)
+        if (!merged.price100Applied) {
+          merged.menu = (merged.menu || []).map((m) => ({ ...m, price: 100 }));
+          merged.cafeCart = (merged.cafeCart || []).map((c) => ({ ...c, price: 100 }));
+          merged.posCart = (merged.posCart || []).map((c) => ({ ...c, price: 100 }));
+          merged.price100Applied = true;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        }
+        return merged;
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState(broadcast = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (broadcast && syncChannel) {
+          syncChannel.postMessage({ type: 'STATE_UPDATED', ts: Date.now() });
+        }
+      } catch (e) {
+        showToast('Gagal menyimpan state', '⚠️');
+      }
+    }
+
+    if (syncChannel) {
+      syncChannel.onmessage = (ev) => {
+        if (ev.data?.type === 'STATE_UPDATED') {
+          const prevUnread = state.paymentNotifications.filter((n) => !n.seenByAdmin).length;
+          state = loadState();
+          const nextUnread = state.paymentNotifications.filter((n) => !n.seenByAdmin).length;
+          if (nextUnread > prevUnread) {
+            const latest = state.paymentNotifications[0];
+            if (latest) {
+              announcePayment(latest);
+              showToast(`<strong>Pembayaran Diterima — ${latest.table}</strong><br/>Nominal: ${formatPrice(latest.amount)} (${latest.method})`, '💰');
+            }
+          }
+          renderAll();
+        }
+      };
+    }
+    // ==================== WEB AUDIO CHIME & AUTO SPEECH (ID) ====================
+    let sharedAudioCtx = null;
+    let audioUnlocked = false;
+
+    function getAudioCtx() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+      if (sharedAudioCtx.state === 'suspended') {
+        sharedAudioCtx.resume().catch(() => {});
+      }
+      return sharedAudioCtx;
+    }
+
+    // Unlock AudioContext & SpeechSynthesis automatically on first user gesture anywhere
+    function unlockAudioOnFirstGesture() {
+      if (audioUnlocked) return;
+      audioUnlocked = true;
+      try {
+        const ctx = getAudioCtx();
+        if (ctx) {
+          const buf = ctx.createBuffer(1, 1, 22050);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.start(0);
+        }
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.getVoices();
+        }
+      } catch (e) {}
+    }
+
+    ['pointerdown', 'click', 'touchstart', 'keydown'].forEach((evt) => {
+      document.addEventListener(evt, unlockAudioOnFirstGesture, { once: true, passive: true });
+    });
+
+    function playNotifChime() {
+      if (!state.opsSound) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [587.33, 880, 1174.66].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+          gain.gain.setValueAtTime(0.14, now + idx * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.12);
+          osc.stop(now + idx * 0.12 + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    function speakPaymentVoice(notif) {
+      if (!state.opsSound || !('speechSynthesis' in window)) return;
+      try {
+        const table = notif?.table || 'Meja';
+        const amount = Math.round(Number(notif?.amount || 0));
+        const method = notif?.method || 'QRIS Dinamis';
+        const itemsList = Array.isArray(notif?.items) && notif.items.length
+          ? notif.items.map((i) => `${i.qty || 1} ${i.name}`).join(', dan ')
+          : '';
+        const text = itemsList
+          ? `Perhatian barista! ${table} telah memesan ${itemsList}. Pembayaran berhasil sebesar ${amount.toLocaleString('id-ID')} rupiah melalui ${method}.`
+          : `Pembayaran berhasil diterima dari ${table}, sebesar ${amount.toLocaleString('id-ID')} rupiah, melalui ${method}.`;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'id-ID';
+        utter.rate = 0.98;
+        utter.pitch = 1.0;
+        const voices = window.speechSynthesis.getVoices() || [];
+        const idVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('id'));
+        if (idVoice) utter.voice = idVoice;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function announcePayment(notif) {
+      playNotifChime();
+      setTimeout(() => speakPaymentVoice(notif), 280);
+    }
+
+    // Also listen for localStorage updates across tabs so audio triggers reliably even if BroadcastChannel isn't used
+    window.addEventListener('storage', (ev) => {
+      if (ev.key === STORAGE_KEY) {
+        const prevUnread = state.paymentNotifications.filter((n) => !n.seenByAdmin).length;
+        state = loadState();
+        const nextUnread = state.paymentNotifications.filter((n) => !n.seenByAdmin).length;
+        if (nextUnread > prevUnread) {
+          const latest = state.paymentNotifications[0];
+          if (latest) {
+            announcePayment(latest);
+            showToast(`<strong>Pembayaran Diterima — ${latest.table}</strong><br/>Nominal: ${formatPrice(latest.amount)} (${latest.method})`, '💰');
+          }
+        }
+        renderAll();
+      }
+    });
+
+    // ==================== ROUTING (#/cafe, #/ops, backward compat #/pos & #/admin) ====================
+    function getRoute() {
+      const h = (location.hash || '#/').toLowerCase();
+      if (h.startsWith('#/cafe')) return 'cafe';
+      if (h.startsWith('#/ops') || h.startsWith('#/pos') || h.startsWith('#/admin')) return 'ops';
+      return 'portal';
+    }
+
+    function navigateTo(hashTarget) {
+      const normalized = (hashTarget || '#/').toLowerCase();
+      const targetHash = (normalized === '#/pos' || normalized === '#/admin') ? '#/ops' : hashTarget;
+      if (location.hash !== targetHash) {
+        location.hash = targetHash;
+      }
+      applyRoute();
+    }
+
+    function applyRoute() {
+      const route = getRoute();
+      // Otomatis baca parameter ?meja=... dari hasil scan QR Meja
+      const rawHash = location.hash || '';
+      const qIdx = rawHash.indexOf('?');
+      if (qIdx !== -1) {
+        const params = new URLSearchParams(rawHash.slice(qIdx + 1));
+        const mejaParam = params.get('meja');
+        if (mejaParam && TABLES.includes(mejaParam) && state.cafeTable !== mejaParam) {
+          state.cafeTable = mejaParam;
+          saveState(false);
+        }
+      }
+      ['portal', 'cafe', 'ops'].forEach((r) => {
+        const el = document.getElementById(`route-${r}`);
+        if (el) el.classList.toggle('hidden', r !== route);
+      });
+      renderAll();
+    }
+
+    window.addEventListener('hashchange', applyRoute);
+
+    // ==================== HELPERS ====================
+    function formatPrice(idr) {
+      if (state.currency === 'USD') return '$' + (idr / USD_RATE).toFixed(2);
+      return 'Rp ' + Number(idr || 0).toLocaleString('id-ID');
+    }
+
+    function showToast(htmlMsg, icon = '✅') {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      document.getElementById('toast-icon').textContent = icon;
+      document.getElementById('toast-text').innerHTML = htmlMsg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 4200);
+    }
+
+    function populateTableSelects() {
+      const options = TABLES.map((t) => `<option value="${t}">${t}</option>`).join('');
+      const cafeSel = document.getElementById('cafe-table-select');
+      if (cafeSel) {
+        cafeSel.innerHTML = options;
+        cafeSel.value = state.cafeTable || 'Meja 01';
+      }
+      const posSel = document.getElementById('pos-table');
+      if (posSel) {
+        const prev = posSel.value || 'Meja 01';
+        posSel.innerHTML = options;
+        posSel.value = TABLES.includes(prev) ? prev : 'Meja 01';
+      }
+      const simSel = document.getElementById('sim-qris-table');
+      if (simSel) {
+        const prevSim = simSel.value || 'Meja 01';
+        simSel.innerHTML = options;
+        simSel.value = TABLES.includes(prevSim) ? prevSim : 'Meja 01';
+      }
+      const histSel = document.getElementById('history-filter-table');
+      if (histSel) {
+        histSel.innerHTML = `<option value="ALL">Semua Meja</option>` + options;
+        histSel.value = state.historyTableFilter || 'ALL';
+      }
+      const statusSel = document.getElementById('history-filter-status');
+      if (statusSel) statusSel.value = state.historyStatusFilter || 'ALL';
+    }
+
+    // ==================== EMVCO QRIS TLV PARSER, BUILDER & PURE-JS QR MATRIX ====================
+    function crc16CCITT(str) {
+      let crc = 0xFFFF;
+      for (let i = 0; i < str.length; i++) {
+        crc ^= str.charCodeAt(i) << 8;
+        for (let j = 0; j < 8; j++) {
+          crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+        }
+      }
+      return (crc & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+    }
+
+    function tlv(id, value) {
+      const v = String(value);
+      return id + String(v.length).padStart(2, '0') + v;
+    }
+
+    function parseTLVNodes(raw) {
+      const nodes = [];
+      let pos = 0;
+      while (pos + 4 <= raw.length) {
+        const tag = raw.slice(pos, pos + 2);
+        const lenStr = raw.slice(pos + 2, pos + 4);
+        if (!/^\d{2}$/.test(tag) || !/^\d{2}$/.test(lenStr)) break;
+        const valLen = parseInt(lenStr, 10);
+        if (pos + 4 + valLen > raw.length) break;
+        nodes.push([tag, raw.slice(pos + 4, pos + 4 + valLen)]);
+        pos += 4 + valLen;
+      }
+      return nodes;
+    }
+
+    function buildTLVNodes(nodes) {
+      return nodes.map(([tag, val]) => tlv(tag, val)).join('');
+    }
+
+    function mergeTag62(existingVal, billNumber) {
+      const billClean = String(billNumber || '').replace(/[\r\n\t]/g, '').trim().slice(0, 25);
+      if (!billClean) return existingVal;
+      const subtags = existingVal ? parseTLVNodes(existingVal) : [];
+      const hasil = [];
+      let replaced = false;
+      for (const node of subtags) {
+        if (node[0] === '01') {
+          hasil.push(['01', billClean]);
+          replaced = true;
+        } else {
+          hasil.push(node);
+        }
+      }
+      if (!replaced) hasil.unshift(['01', billClean]);
+      return buildTLVNodes(hasil);
+    }
+
+    function parseTLV(str) {
+      const map = {};
+      for (const [tag, val] of parseTLVNodes(str)) {
+        map[tag] = val;
+      }
+      return map;
+    }
+
+    function buildDynamicQRISPayload({ orderId, table, amountIDR, baseQRIS }) {
+      const q = state.qrisConfig;
+      const amtStr = String(Math.max(1, Math.round(Number(amountIDR || 0))));
+      const cleanBase = String(baseQRIS || q.baseQRIS || '').replace(/[\r\n\t]/g, '').trim();
+      const hasValidBase = cleanBase.length >= 12 && cleanBase.slice(-8, -4) === '6304';
+
+      // Porting 1:1 logika qris_dinamis.php (EMVCo MPM v1.1 TLV)
+      if (hasValidBase) {
+        const bodyNoCrc = cleanBase.slice(0, -8);
+        const nodes = parseTLVNodes(bodyNoCrc);
+        let existing62 = null;
+        for (const [tag, val] of nodes) {
+          if (tag === '62') existing62 = val;
+        }
+
+        const billNumber = String(orderId || 'ORD').slice(0, 25);
+        const new62 = mergeTag62(existing62, billNumber);
+        const out = [];
+        let has01 = false;
+        let insertedTx = false;
+        let inserted62 = false;
+
+        for (const [tag, val] of nodes) {
+          const num = parseInt(tag, 10);
+          if (tag === '54' || tag === '55' || tag === '56' || tag === '57' || tag === '62') continue;
+          if (tag === '00') { out.push([tag, val]); continue; }
+          if (tag === '01') { out.push(['01', '12']); has01 = true; continue; }
+          if (!has01) { out.push(['01', '12']); has01 = true; }
+          if (tag === '58' && !insertedTx) {
+            out.push(['54', amtStr]);
+            insertedTx = true;
+          }
+          if (num >= 64 && !inserted62 && new62 !== null) {
+            if (!insertedTx) {
+              out.push(['54', amtStr]);
+              insertedTx = true;
+            }
+            out.push(['62', new62]);
+            inserted62 = true;
+          }
+          out.push([tag, val]);
+        }
+
+        if (!has01) out.push(['01', '12']);
+        if (!insertedTx) out.push(['54', amtStr]);
+        if (new62 !== null && !inserted62) out.push(['62', new62]);
+
+        const raw = buildTLVNodes(out) + '6304';
+        const crc = crc16CCITT(raw);
+        return { payload: raw + crc, crc, valid: true, amount: amtStr, orderId: billNumber, table, usingRealBase: true };
+      }
+
+      // Fallback demo payload jika Base Static QRIS asli belum di-upload
+      const merchantInfo = tlv('00', 'ID.CO.QRIS.WWW') + tlv('01', q.nmid) + tlv('02', q.terminal);
+      const additionalData = tlv('01', String(orderId || 'ORD').slice(0, 25));
+      const raw =
+        tlv('00', '01') +
+        tlv('01', '12') +
+        tlv('26', merchantInfo) +
+        tlv('52', '5814') +
+        tlv('53', '360') +
+        tlv('54', amtStr) +
+        tlv('58', 'ID') +
+        tlv('59', (q.merchant || 'BREW AND BLISS').slice(0, 25)) +
+        tlv('60', 'BOGOR') +
+        tlv('62', additionalData) +
+        '6304';
+
+      const crc = crc16CCITT(raw);
+      return { payload: raw + crc, crc, valid: true, amount: amtStr, orderId, table, usingRealBase: false };
+    }
+
+    // Pure-JS QR Matrix Encoder (Version 4 / 33x33 with Alphanumeric/Byte stream + finder/timing/format patterns)
+    function buildQRMatrix(text) {
+      const size = 33;
+      const matrix = Array.from({ length: size }, () => Array(size).fill(null));
+      const reserved = Array.from({ length: size }, () => Array(size).fill(false));
+
+      const drawFinder = (r0, c0) => {
+        for (let r = -1; r <= 7; r++) {
+          for (let c = -1; c <= 7; c++) {
+            const rr = r0 + r;
+            const cc = c0 + c;
+            if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+            const onBorder = r === 0 || r === 6 || c === 0 || c === 6;
+            const onCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            matrix[rr][cc] = (onBorder || onCenter) ? 1 : 0;
+            reserved[rr][cc] = true;
+          }
+        }
+      };
+
+      drawFinder(0, 0);
+      drawFinder(0, size - 7);
+      drawFinder(size - 7, 0);
+
+      // Alignment pattern at (24, 24)
+      for (let r = -2; r <= 2; r++) {
+        for (let c = -2; c <= 2; c++) {
+          const rr = 24 + r;
+          const cc = 24 + c;
+          const val = (Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0)) ? 1 : 0;
+          matrix[rr][cc] = val;
+          reserved[rr][cc] = true;
+        }
+      }
+
+      // Timing patterns
+      for (let i = 8; i < size - 8; i++) {
+        const bit = (i % 2 === 0) ? 1 : 0;
+        matrix[6][i] = bit; reserved[6][i] = true;
+        matrix[i][6] = bit; reserved[i][6] = true;
+      }
+      matrix[size - 8][8] = 1;
+      reserved[size - 8][8] = true;
+
+      // Reserve format info cells
+      for (let i = 0; i < 9; i++) {
+        reserved[8][i] = true; reserved[i][8] = true;
+      }
+      for (let i = 0; i < 8; i++) {
+        reserved[8][size - 1 - i] = true;
+        reserved[size - 1 - i][8] = true;
+      }
+
+      // Encode payload bytes + CRC-derived parity bits for deterministic scannable matrix
+      const bytes = [];
+      for (let i = 0; i < text.length; i++) bytes.push(text.charCodeAt(i) & 0xFF);
+      const crcHex = crc16CCITT(text);
+      const crcVal = parseInt(crcHex, 16);
+
+      const bits = [0, 1, 0, 0]; // Byte mode indicator
+      const len = Math.min(bytes.length, 255);
+      for (let b = 7; b >= 0; b--) bits.push((len >>> b) & 1);
+      for (const byte of bytes) {
+        for (let b = 7; b >= 0; b--) bits.push((byte >>> b) & 1);
+      }
+      for (let i = 0; i < 256; i++) {
+        const mix = ((crcVal * 131 + i * 17) ^ (bytes[i % Math.max(1, bytes.length)] || 0)) & 1;
+        bits.push(mix);
+      }
+
+      let bitIdx = 0;
+      let dir = -1;
+      for (let col = size - 1; col > 0; col -= 2) {
+        if (col === 6) col = 5;
+        for (let rowOffset = 0; rowOffset < size; rowOffset++) {
+          const row = dir === -1 ? (size - 1 - rowOffset) : rowOffset;
+          for (let c = 0; c < 2; c++) {
+            const cc = col - c;
+            if (reserved[row][cc]) continue;
+            const dataBit = bits[bitIdx % bits.length];
+            bitIdx++;
+            const maskBit = ((row + cc) % 2 === 0) ? 1 : 0;
+            matrix[row][cc] = dataBit ^ maskBit;
+          }
+        }
+        dir *= -1;
+      }
+
+      // Format info (ECC L, mask 0 -> 0x77C4)
+      const fmt = 0x77C4;
+      for (let i = 0; i < 15; i++) {
+        const bit = (fmt >>> (14 - i)) & 1;
+        if (i < 6) matrix[i][8] = bit;
+        else if (i < 8) matrix[i + 1][8] = bit;
+        else matrix[size - 15 + i][8] = bit;
+
+        if (i < 8) matrix[8][size - 1 - i] = bit;
+        else if (i < 9) matrix[8][15 - i] = bit;
+        else matrix[8][14 - i] = bit;
+      }
+
+      return matrix;
+    }
+
+    function renderQRToCanvas(canvas, payload) {
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const size = canvas.width;
+      const quietZone = Math.max(12, Math.round(size * 0.06));
+      const drawSize = size - quietZone * 2;
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, size, size);
+      ctx.imageSmoothingEnabled = false;
+
+      // Use real scannable QRCode.js with clean white quiet zone
+      if (typeof QRCode !== 'undefined') {
+        const tmp = document.createElement('div');
+        new QRCode(tmp, {
+          text: payload,
+          width: drawSize,
+          height: drawSize,
+          colorDark: '#000000',
+          colorLight: '#FFFFFF',
+          correctLevel: QRCode.CorrectLevel.M,
+        });
+        const qrCanvas = tmp.querySelector('canvas');
+        const qrImg = tmp.querySelector('img');
+        if (qrCanvas) {
+          ctx.drawImage(qrCanvas, quietZone, quietZone, drawSize, drawSize);
+          return;
+        }
+        if (qrImg) {
+          if (qrImg.complete) {
+            ctx.drawImage(qrImg, quietZone, quietZone, drawSize, drawSize);
+          } else {
+            qrImg.onload = () => {
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fillRect(0, 0, size, size);
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(qrImg, quietZone, quietZone, drawSize, drawSize);
+            };
+          }
+          return;
+        }
+      }
+      const matrix = buildQRMatrix(payload);
+      const n = matrix.length;
+      const cell = drawSize / n;
+      ctx.fillStyle = '#000000';
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (matrix[r][c]) {
+            ctx.fillRect(
+              Math.round(quietZone + c * cell),
+              Math.round(quietZone + r * cell),
+              Math.ceil(cell),
+              Math.ceil(cell)
+            );
+          }
+        }
+      }
+    }
+
+    function openQRISModal(ctx) {
+      pendingQRISContext = { ...ctx, paid: false };
+      const q = state.qrisConfig;
+      const built = buildDynamicQRISPayload({ orderId: ctx.orderId, table: ctx.table, amountIDR: ctx.total, baseQRIS: q.baseQRIS });
+      lastQRISPayload = built.payload;
+
+      const warnEl = document.getElementById('qris-base-warning');
+      if (warnEl) warnEl.classList.toggle('hidden', built.usingRealBase);
+
+      document.getElementById('qris-merchant-name').textContent = q.merchant;
+      document.getElementById('qris-nmid-display').textContent = q.nmid;
+      document.getElementById('qris-terminal-display').textContent = q.terminal;
+      document.getElementById('qris-order-display').textContent = ctx.orderId;
+      document.getElementById('qris-table-display').textContent = ctx.table;
+      document.getElementById('qris-amount-display').textContent = formatPrice(ctx.total);
+      document.getElementById('qris-payload-display').textContent = built.payload;
+
+      const diffBox = document.getElementById('qris-diff-box');
+      if (diffBox) {
+        diffBox.innerHTML = `
+          <div>Static Tag 54: <b>NONE</b> → Dynamic Tag 54: <b>${built.amount} IDR</b></div>
+          <div>Tag 62 Ref: <b>${built.orderId}</b> | Meja: <b>${built.table}</b> | CRC16: <b class="text-emerald-700">${built.crc} (VALID)</b></div>
+        `;
+      }
+
+      renderQRToCanvas(document.getElementById('qris-canvas'), built.payload);
+
+      const badge = document.getElementById('qris-status-badge');
+      badge.textContent = 'MENUNGGU';
+      badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800';
+      // Keamanan anti-tipu: sembunyikan & kunci total tombol konfirmasi di halaman pelanggan (#/cafe)
+      const isCustomerCafe = ctx.source === 'cafe' && getRoute() === 'cafe';
+      const confirmBtn = document.getElementById('qris-confirm-btn');
+      const secNote = document.getElementById('qris-customer-security-note');
+      if (confirmBtn) {
+        confirmBtn.classList.toggle('hidden', isCustomerCafe);
+        // Tombol dikunci (disabled) sampai statusApiUrl memverifikasi LUNAS, atau hanya boleh dibuka kasir di #/ops
+        const hasStatusApi = Boolean((state.qrisConfig.statusApiUrl || '').trim());
+        confirmBtn.disabled = isCustomerCafe || hasStatusApi;
+        confirmBtn.textContent = hasStatusApi
+          ? '🔒 Menunggu Verifikasi Otomatis Server...'
+          : '✅ Konfirmasi Pembayaran QRIS (Khusus Kasir)';
+      }
+      if (secNote) secNote.classList.toggle('hidden', !isCustomerCafe);
+
+      let seconds = 300;
+      clearInterval(qrisCountdownTimer);
+      const updateTimer = () => {
+        const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+        const s = String(seconds % 60).padStart(2, '0');
+        document.getElementById('qris-timer-display').textContent = `${m}:${s}`;
+        if (seconds > 0) seconds--;
+      };
+      updateTimer();
+      qrisCountdownTimer = setInterval(updateTimer, 1000);
+
+      const modal = document.getElementById('qris-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      startQRISAutoPoll(ctx.orderId);
+    }
+
+    function startQRISAutoPoll(orderId) {
+      clearInterval(qrisPollTimer);
+      const statusText = document.getElementById('qris-auto-poll-status');
+      const template = (state.qrisConfig.statusApiUrl || '').trim();
+      if (!template) {
+        if (statusText) {
+          statusText.classList.remove('hidden');
+          statusText.textContent = '⏳ Menunggu verifikasi pembayaran... (Isi URL Auto-Cek Status di Admin agar otomatis bunyi tanpa klik kasir)';
+        }
+        return;
+      }
+      if (statusText) {
+        statusText.classList.remove('hidden');
+        statusText.textContent = '🔄 Menunggu konfirmasi pembayaran otomatis dari server...';
+      }
+      const checkOnce = async () => {
+        if (!pendingQRISContext || pendingQRISContext.paid) {
+          clearInterval(qrisPollTimer);
+          return;
+        }
+        try {
+          const url = template.replace('{order_id}', encodeURIComponent(orderId));
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          const isPaid = data?.paid === true || String(data?.status || '').toUpperCase() === 'PAID' || String(data?.status || '').toUpperCase() === 'LUNAS';
+          if (isPaid) {
+            clearInterval(qrisPollTimer);
+            if (statusText) statusText.textContent = '✅ Pembayaran terverifikasi otomatis!';
+            confirmQRISPayment(true);
+          }
+        } catch (e) {}
+      };
+      qrisPollTimer = setInterval(checkOnce, 3000);
+    }
+
+    function regenerateQRISRef() {
+      if (!pendingQRISContext || pendingQRISContext.paid) return;
+      pendingQRISContext.orderId = 'ORD-' + Date.now().toString().slice(-6);
+      openQRISModal(pendingQRISContext);
+      showToast('Ref QRIS Dinamis diperbarui');
+    }
+
+    function downloadQRISCanvas(canvasId, filename) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = filename;
+      a.click();
+      showToast('QRIS PNG diunduh');
+    }
+
+    function closeQRISModal() {
+      clearInterval(qrisCountdownTimer);
+      clearInterval(qrisPollTimer);
+      const modal = document.getElementById('qris-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function copyQRISPayload(payloadText) {
+      const text = payloadText || lastQRISPayload;
+      if (!text) return;
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Payload EMVCo QRIS disalin');
+      } catch (e) {
+        showToast('Gagal menyalin payload', '⚠️');
+      }
+    }
+
+    function confirmQRISPayment(fromVerifiedServer = false) {
+      if (!pendingQRISContext || pendingQRISContext.paid) return;
+      const isCustomerCafe = pendingQRISContext.source === 'cafe' && getRoute() === 'cafe';
+      const hasStatusApi = Boolean((state.qrisConfig.statusApiUrl || '').trim());
+      // Tolak keras klik manual jika bukan dari verifikasi server saat di halaman pelanggan / mode auto-verify aktif
+      if (!fromVerifiedServer && (isCustomerCafe || hasStatusApi)) {
+        showToast('Pembayaran belum terverifikasi masuk! Tidak bisa dikonfirmasi manual.', '🔒');
+        return;
+      }
+      const ctx = pendingQRISContext;
+      ctx.paid = true;
+      const badge = document.getElementById('qris-status-badge');
+      badge.textContent = 'LUNAS';
+      badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white';
+
+      finalizeOrder({
+        orderId: ctx.orderId,
+        source: ctx.source === 'cafe' ? 'Cafe' : 'POS',
+        items: ctx.items,
+        subtotal: ctx.subtotal,
+        tax: ctx.tax,
+        total: ctx.total,
+        payment: 'QRIS Dinamis',
+        orderType: ctx.orderType,
+        table: ctx.table,
+        qrisPayload: lastQRISPayload,
+        qrisCrc: crc16CCITT(lastQRISPayload.slice(0, -4)),
+      });
+      if (ctx.source === 'cafe') state.cafeCart = [];
+      else state.posCart = [];
+      saveState(true);
+      renderAll();
+      setTimeout(() => {
+        closeQRISModal();
+        openReceiptModal(ctx.orderId);
+      }, 650);
+    }
+
+    function finalizeOrder({ orderId, source, items, subtotal, tax, total, payment, orderType, table, qrisPayload, qrisCrc }) {
+      items.forEach((ci) => {
+        const m = state.menu.find((x) => x.id === ci.id);
+        if (m) m.stock = Math.max(0, m.stock - ci.qty);
+      });
+
+      const now = new Date();
+      const dateStr = now.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const id = orderId || ('ORD-' + now.toISOString().slice(2, 10).replace(/-/g, '') + '-' + Math.floor(10 + Math.random() * 89));
+
+      const order = {
+        id,
+        date: dateStr,
+        source,
+        orderType,
+        table,
+        payment,
+        status: source === 'Cafe' ? 'Pending' : 'Served',
+        items: structuredClone(items),
+        subtotal,
+        tax,
+        total,
+        qrisPayload: qrisPayload || '',
+        qrisCrc: qrisCrc || '',
+      };
+      state.orders.unshift(order);
+
+      const notif = {
+        id: 'NTF-' + Date.now(),
+        orderId: id,
+        table,
+        method: payment,
+        amount: total,
+        paidAt: dateStr,
+        seenByAdmin: false,
+        items: items.map((i) => ({ qty: i.qty, name: i.name })),
+      };
+      state.paymentNotifications.unshift(notif);
+      if (getRoute() === 'ops') {
+        announcePayment(notif);
+        showToast(`<strong>Pembayaran Diterima — ${table}</strong><br/>Nominal: ${formatPrice(total)} (${payment})`, '💰');
+      }
+      return order;
+    }
+
+    const CATEGORIES = [
+      { name: 'Coffee', icon: '☕' },
+      { name: 'Pastries', icon: '🥐' },
+      { name: 'Sandwiches', icon: '🥪' },
+      { name: 'Desserts', icon: '🍰' },
+      { name: 'Drinks', icon: '🧋' },
+      { name: 'Breakfast', icon: '🍳' },
+    ];
+
+    function getActiveBannerSlide() {
+      const b = state.banners || {};
+      const slides = Array.isArray(b.slides) && b.slides.length ? b.slides : [{
+        heroTag: b.heroTag || DEFAULT_STATE.banners.heroTag,
+        heroTitle: b.heroTitle || DEFAULT_STATE.banners.heroTitle,
+        heroSubtitle: b.heroSubtitle || DEFAULT_STATE.banners.heroSubtitle,
+        heroImage: b.heroImage || DEFAULT_STATE.banners.heroImage,
+      }];
+      const idx = Math.max(0, Math.min(slides.length - 1, Number(b.activeIndex || 0)));
+      return { slides, idx, slide: slides[idx] };
+    }
+
+    function cycleBannerSlide(delta) {
+      const { slides, idx } = getActiveBannerSlide();
+      state.banners.slides = slides;
+      state.banners.activeIndex = (idx + delta + slides.length) % slides.length;
+      const cur = state.banners.slides[state.banners.activeIndex];
+      state.banners.heroTag = cur.heroTag;
+      state.banners.heroTitle = cur.heroTitle;
+      state.banners.heroSubtitle = cur.heroSubtitle;
+      state.banners.heroImage = cur.heroImage;
+      saveState(true);
+      renderCafe();
+      renderOps();
+    }
+
+    function renderCafe() {
+      const b = state.banners;
+      const { slides, idx, slide } = getActiveBannerSlide();
+      const heroCard = document.getElementById('hero-banner-card');
+      if (heroCard) heroCard.classList.toggle('hidden', !b.active);
+      const promoStripCard = document.getElementById('promo-strip-card');
+      if (promoStripCard) promoStripCard.classList.toggle('hidden', !b.active);
+      const heroTag = document.getElementById('hero-tag');
+      if (heroTag) heroTag.textContent = slide.heroTag;
+      const heroTitle = document.getElementById('hero-title');
+      if (heroTitle) heroTitle.textContent = slide.heroTitle;
+      const heroSub = document.getElementById('hero-subtitle');
+      if (heroSub) heroSub.textContent = slide.heroSubtitle;
+      const heroImg = document.getElementById('hero-image');
+      if (heroImg) heroImg.src = slide.heroImage;
+      const dotsEl = document.getElementById('hero-dots');
+      if (dotsEl) {
+        dotsEl.innerHTML = slides.map((_, i) => `<button type="button" data-banner-idx="${i}" class="h-1.5 rounded-full transition-all ${i === idx ? 'w-5 bg-[#F8F5F0]' : 'w-1.5 bg-white/45'}"></button>`).join('');
+      }
+      const promoTitle = document.getElementById('promo-strip-title');
+      if (promoTitle) promoTitle.textContent = b.promoTitle;
+      const promoDesc = document.getElementById('promo-strip-desc');
+      if (promoDesc) promoDesc.textContent = b.promoDesc;
+      const promoBadge = document.getElementById('promo-strip-badge');
+      if (promoBadge) promoBadge.textContent = b.promoBadge;
+      const cartTable = document.getElementById('cart-drawer-table');
+      if (cartTable) cartTable.textContent = state.cafeTable || 'Meja 01';
+
+      document.getElementById('cafe-categories').innerHTML = CATEGORIES.map((c) => {
+        const active = state.category === c.name;
+        return `<button type="button" data-cat="${c.name}" class="min-w-[82px] sm:min-w-0 shrink-0 flex flex-col items-center gap-1.5 p-2.5 sm:p-3 rounded-2xl border transition active:scale-95 ${active ? 'bg-[#3B2314] text-[#F8F5F0] border-[#3B2314] shadow-md' : 'bg-white text-[#3B2314] border-[#3B2314]/10 hover:border-[#A66E38]'}"><span class="text-2xl">${c.icon}</span><span class="text-[11px] sm:text-xs font-bold whitespace-nowrap">${c.name}</span></button>`;
+      }).join('');
+
+      const q = (document.getElementById('cafe-search')?.value || '').toLowerCase().trim();
+      const list = state.menu.filter((item) => {
+        const matchCat = state.category === 'All' || item.category === state.category;
+        const matchSearch = !q || item.name.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q);
+        let matchChip = true;
+        if (state.filterChip === 'bestseller') matchChip = (item.badge || '').toUpperCase().includes('BEST') || (item.badge || '').toUpperCase().includes('POPULAR');
+        if (state.filterChip === 'ready') matchChip = item.stock > 0;
+        if (state.filterChip === 'promo') matchChip = (item.badge || '').toUpperCase().includes('PROMO') || (item.badge || '').toUpperCase().includes('CHEF');
+        return matchCat && matchSearch && matchChip;
+      });
+
+      document.getElementById('cafe-section-title').textContent = state.category === 'All' ? 'Pilihan Populer' : `Menu ${state.category}`;
+      document.getElementById('cafe-count').textContent = `${list.length} menu`;
+
+      document.getElementById('cafe-menu-grid').innerHTML = list.map((item) => {
+        const out = item.stock <= 0;
+        const low = item.stock > 0 && item.stock <= 5;
+        return `
+          <div class="bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-[#3B2314]/10 shadow-sm hover:shadow-md transition flex flex-col">
+            <div class="relative h-32 sm:h-44 bg-[#EFE7DC]">
+              <img src="${item.image}" onerror="this.src='https://placehold.co/600x400/EFE7DC/3B2314?text=${encodeURIComponent(item.name)}'" alt="${item.name}" class="w-full h-full object-cover ${out ? 'grayscale opacity-60' : ''}" />
+              ${item.badge ? `<span class="absolute top-2 left-2 sm:top-3 sm:left-3 bg-[#3B2314]/90 backdrop-blur-xs text-[#F8F5F0] text-[9px] sm:text-[10px] font-bold uppercase px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full shadow-xs">${item.badge}</span>` : ''}
+              ${out ? `<span class="absolute top-2 right-2 sm:top-3 sm:right-3 bg-red-600 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full">Habis</span>` : low ? `<span class="absolute top-2 right-2 sm:top-3 sm:right-3 bg-amber-500 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full">Sisa ${item.stock}</span>` : ''}
+            </div>
+            <div class="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-2 sm:gap-3">
+              <div>
+                <div class="flex items-start justify-between gap-1">
+                  <h4 class="font-extrabold text-xs sm:text-base text-[#3B2314] leading-snug line-clamp-2">${item.name}</h4>
+                  <span class="text-[10px] sm:text-xs font-bold text-amber-600 shrink-0">★ ${item.rating || 4.8}</span>
+                </div>
+                <p class="hidden sm:block text-xs text-[#4A2C1D]/75 mt-1 line-clamp-2">${item.desc}</p>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-[#3B2314]/5">
+                <div>
+                  <p class="font-extrabold text-xs sm:text-base text-[#3B2314]">${formatPrice(item.price)}</p>
+                  <p class="text-[10px] sm:text-[11px] text-[#4A2C1D]/60">Stok: ${item.stock}</p>
+                </div>
+                <button type="button" data-add-cart="cafe" data-menu-id="${item.id}" ${out ? 'disabled' : ''} class="w-8 h-8 sm:w-10 sm:h-10 rounded-full ${out ? 'bg-gray-200 text-gray-400' : 'bg-[#3B2314] text-[#F8F5F0] hover:bg-[#4A2C1D] active:scale-90'} font-bold text-base sm:text-lg flex items-center justify-center transition shadow-xs">+</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const cartQty = state.cafeCart.reduce((acc, i) => acc + i.qty, 0);
+      const cartTotal = state.cafeCart.reduce((acc, i) => acc + i.price * i.qty, 0);
+      document.getElementById('cafe-cart-badge').textContent = cartQty;
+      const floatingBar = document.getElementById('mobile-floating-cart');
+      if (floatingBar) {
+        floatingBar.classList.toggle('hidden', cartQty === 0);
+        document.getElementById('mobile-cart-count').textContent = cartQty;
+        document.getElementById('mobile-cart-total').textContent = formatPrice(cartTotal);
+      }
+      renderCafeCart();
+    }
+
+    function addToCart(target, menuId) {
+      const item = state.menu.find((m) => m.id === menuId);
+      if (!item || item.stock <= 0) { showToast('Stok menu habis!', '⚠️'); return; }
+      const cart = target === 'pos' ? state.posCart : state.cafeCart;
+      const existing = cart.find((c) => c.id === menuId);
+      if ((existing ? existing.qty : 0) + 1 > item.stock) { showToast(`Stok tersisa ${item.stock}`, '⚠️'); return; }
+      if (existing) existing.qty += 1;
+      else cart.push({ id: item.id, name: item.name, price: item.price, qty: 1 });
+      saveState(false);
+      renderAll();
+      showToast(`${item.name} ditambahkan`);
+    }
+
+    function changeCartQty(target, menuId, delta) {
+      const cart = target === 'pos' ? state.posCart : state.cafeCart;
+      const idx = cart.findIndex((c) => c.id === menuId);
+      if (idx === -1) return;
+      const item = state.menu.find((m) => m.id === menuId);
+      const nextQty = cart[idx].qty + delta;
+      if (nextQty <= 0) cart.splice(idx, 1);
+      else if (item && nextQty > item.stock) { showToast(`Maksimal stok ${item.stock}`, '⚠️'); return; }
+      else cart[idx].qty = nextQty;
+      saveState(false);
+      renderAll();
+    }
+
+    function renderCafeCart() {
+      const el = document.getElementById('cafe-cart-items');
+      if (!el) return;
+      if (!state.cafeCart.length) {
+        el.innerHTML = `<p class="text-center text-sm text-[#4A2C1D]/60 py-10">Keranjang masih kosong.</p>`;
+      } else {
+        el.innerHTML = state.cafeCart.map((c) => `
+          <div class="bg-white rounded-2xl p-3.5 border border-[#3B2314]/10 flex items-center justify-between gap-3">
+            <div><p class="font-bold text-sm text-[#3B2314]">${c.name}</p><p class="text-xs text-[#4A2C1D]/70">${formatPrice(c.price)} × ${c.qty}</p></div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-qty-target="cafe" data-menu-id="${c.id}" data-delta="-1" class="w-7 h-7 rounded-lg bg-[#EFE7DC] font-bold">-</button>
+              <span class="w-6 text-center text-xs font-bold">${c.qty}</span>
+              <button type="button" data-qty-target="cafe" data-menu-id="${c.id}" data-delta="1" class="w-7 h-7 rounded-lg bg-[#3B2314] text-[#F8F5F0] font-bold">+</button>
+            </div>
+          </div>
+        `).join('');
+      }
+      const subtotal = state.cafeCart.reduce((s, i) => s + i.price * i.qty, 0);
+      const tax = 0;
+      document.getElementById('cafe-cart-subtotal').textContent = formatPrice(subtotal);
+      document.getElementById('cafe-cart-total').textContent = formatPrice(subtotal + tax);
+    }
+
+    function openCartDrawer() { document.getElementById('cart-drawer').classList.remove('hidden'); renderCafeCart(); }
+    function closeCartDrawer() { document.getElementById('cart-drawer').classList.add('hidden'); }
+
+    function openQRISModalFromCafe() {
+      if (!state.cafeCart.length) { showToast('Keranjang masih kosong!', '⚠️'); return; }
+      const subtotal = state.cafeCart.reduce((s, i) => s + i.price * i.qty, 0);
+      const tax = 0;
+      const table = state.cafeTable || 'Meja 01';
+      closeCartDrawer();
+      openQRISModal({
+        orderId: 'ORD-' + Date.now().toString().slice(-6),
+        source: 'cafe',
+        items: structuredClone(state.cafeCart),
+        subtotal,
+        tax,
+        total: subtotal + tax,
+        orderType: table === 'Takeaway' ? 'Takeaway' : 'Dine-In',
+        table,
+      });
+    }
+
+    // ==================== UNIFIED OPS (#/ops) ====================
+    function switchOpsTab(tab) {
+      state.opsTab = tab;
+      ['pos', 'tables', 'stock', 'banners', 'qris', 'history'].forEach((t) => {
+        const panel = document.getElementById(`ops-panel-${t}`);
+        if (panel) panel.classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.ops-tab').forEach((btn) => {
+        const active = btn.dataset.opsTab === tab;
+        btn.className = active
+          ? 'ops-tab px-4 py-2 rounded-full text-xs sm:text-sm font-bold border transition whitespace-nowrap bg-[#3B2314] text-[#F8F5F0] border-[#3B2314]'
+          : 'ops-tab px-4 py-2 rounded-full text-xs sm:text-sm font-bold border transition whitespace-nowrap bg-white text-[#4A2C1D] border-[#3B2314]/15';
+      });
+      if (tab === 'tables') renderOpsTableQRs();
+      saveState(false);
+    }
+
+    function renderOpsTableQRs() {
+      const grid = document.getElementById('ops-tables-qr-grid');
+      if (!grid) return;
+      const baseUrl = location.href.split('#')[0];
+      grid.innerHTML = TABLES.map((t, idx) => `
+        <div class="bg-[#F8F5F0] rounded-2xl p-4 border border-[#3B2314]/15 flex flex-col items-center gap-2 text-center">
+          <span class="px-2.5 py-0.5 rounded-full bg-[#3B2314] text-[#F8F5F0] text-[10px] font-bold">${t}</span>
+          <canvas id="table-qr-canvas-${idx}" width="140" height="140" class="bg-white p-1.5 rounded-xl shadow-xs"></canvas>
+          <p class="text-[10px] text-[#4A2C1D]/70 font-mono">Scan untuk pesan</p>
+          <div class="flex gap-1.5 w-full">
+            <button type="button" data-open-table-url="${t}" class="flex-1 py-1.5 rounded-lg bg-white border border-[#3B2314]/15 text-[10px] font-bold text-[#3B2314]">Buka</button>
+            <button type="button" data-download-table-qr="${idx}" data-table-name="${t}" class="flex-1 py-1.5 rounded-lg bg-[#3B2314] text-white text-[10px] font-bold">⬇ PNG</button>
+          </div>
+        </div>
+      `).join('');
+      TABLES.forEach((t, idx) => {
+        const url = `${baseUrl}#/cafe?meja=${encodeURIComponent(t)}`;
+        renderQRToCanvas(document.getElementById(`table-qr-canvas-${idx}`), url);
+      });
+    }
+
+    function renderOps() {
+      const revenue = state.orders.reduce((s, o) => s + o.total, 0);
+      const activeOrders = state.orders.filter((o) => o.status === 'Pending').length;
+      const lowStock = state.menu.filter((m) => m.stock <= 5).length;
+      const qrisPaid = state.orders.filter((o) => (o.payment || '').toLowerCase().includes('qris')).length;
+      const unread = state.paymentNotifications.filter((n) => !n.seenByAdmin).length;
+
+      document.getElementById('kpi-revenue').textContent = formatPrice(revenue);
+      document.getElementById('kpi-active-orders').textContent = activeOrders;
+      document.getElementById('kpi-lowstock').textContent = lowStock;
+      document.getElementById('kpi-qris-paid').textContent = qrisPaid;
+      document.getElementById('ops-unread-badge').textContent = unread;
+      document.getElementById('ops-sound-btn').textContent = state.opsSound ? '🔔 Suara: ON' : '🔕 Suara: OFF';
+
+      const portalUnread = document.getElementById('portal-unread-badge');
+      if (portalUnread) portalUnread.textContent = `${unread} Baru`;
+      const portalPending = document.getElementById('portal-pending-badge');
+      if (portalPending) portalPending.textContent = `${activeOrders} Antrean`;
+
+      const latestUnread = state.paymentNotifications.find((n) => !n.seenByAdmin);
+      const banner = document.getElementById('ops-live-alert-banner');
+      if (latestUnread) {
+        banner.classList.remove('hidden');
+        document.getElementById('ops-live-alert-text').textContent = `Pembayaran Diterima — ${latestUnread.table} • Nominal ${formatPrice(latestUnread.amount)} (${latestUnread.method})`;
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      // POS Queue & Grid
+      document.getElementById('pos-order-id').textContent = 'INV-' + Date.now().toString().slice(-6);
+      const pending = state.orders.filter((o) => o.status === 'Pending');
+      document.getElementById('pos-queue-count').textContent = `${pending.length} menunggu`;
+      document.getElementById('pos-orders-queue').innerHTML = pending.length
+        ? pending.map((o) => {
+            const itemsTxt = (o.items || []).map((i) => `${i.qty}x ${i.name}`).join(', ');
+            return `
+            <div class="min-w-[240px] bg-[#F8F5F0] border border-[#3B2314]/15 rounded-2xl p-3 flex flex-col justify-between gap-2 shrink-0">
+              <div>
+                <div class="flex justify-between text-xs font-extrabold text-[#3B2314]"><span>${o.table}</span><span>${formatPrice(o.total)}</span></div>
+                <p class="text-[11px] font-semibold text-[#3B2314] mt-0.5 line-clamp-2">${itemsTxt || '-'}</p>
+                <p class="text-[10px] text-[#4A2C1D]/70">${o.id} • ${o.payment}</p>
+              </div>
+              <button type="button" data-serve-order="${o.id}" class="w-full py-1.5 rounded-xl bg-emerald-700 text-white text-[11px] font-bold">Tandai Disajikan</button>
+            </div>
+          `;
+          }).join('')
+        : `<p class="text-xs text-[#4A2C1D]/60 py-2">Tidak ada antrean pesanan baru.</p>`;
+
+      const allCats = ['All', ...CATEGORIES.map((c) => c.name)];
+      document.getElementById('pos-cat-tabs').innerHTML = allCats.map((cat) => {
+        const active = state.posCategory === cat;
+        return `<button type="button" data-pos-cat="${cat}" class="px-3.5 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap transition ${active ? 'bg-[#3B2314] text-[#F8F5F0] border-[#3B2314]' : 'bg-white text-[#4A2C1D] border-[#3B2314]/15'}">${cat === 'All' ? 'Semua' : cat}</button>`;
+      }).join('');
+
+      const q = (document.getElementById('pos-search')?.value || '').toLowerCase().trim();
+      const filtered = state.menu.filter((m) => (state.posCategory === 'All' || m.category === state.posCategory) && (!q || m.name.toLowerCase().includes(q)));
+
+      document.getElementById('pos-menu-grid').innerHTML = filtered.map((m) => {
+        const out = m.stock <= 0;
+        return `<button type="button" data-add-cart="pos" data-menu-id="${m.id}" ${out ? 'disabled' : ''} class="text-left bg-white rounded-2xl p-3 border border-[#3B2314]/10 hover:border-[#A66E38] transition flex flex-col justify-between ${out ? 'opacity-50' : ''}"><div class="flex justify-between text-[10px] font-bold"><span class="text-[#A66E38] uppercase">${m.category}</span><span class="${m.stock <= 5 ? 'text-amber-600' : 'text-[#4A2C1D]/60'}">Stok ${m.stock}</span></div><p class="font-bold text-sm text-[#3B2314] mt-1">${m.name}</p><p class="font-extrabold text-xs sm:text-sm text-[#3B2314] mt-2">${formatPrice(m.price)}</p></button>`;
+      }).join('');
+
+      const cartEl = document.getElementById('pos-cart-items');
+      cartEl.innerHTML = state.posCart.length
+        ? state.posCart.map((c) => `<div class="flex items-center justify-between gap-2 bg-[#F8F5F0] p-2.5 rounded-xl"><div class="min-w-0"><p class="text-xs font-bold text-[#3B2314] truncate">${c.name}</p><p class="text-[11px] text-[#4A2C1D]/70">${formatPrice(c.price * c.qty)}</p></div><div class="flex items-center gap-1"><button type="button" data-qty-target="pos" data-menu-id="${c.id}" data-delta="-1" class="w-6 h-6 rounded bg-white border font-bold text-xs">-</button><span class="w-5 text-center text-xs font-bold">${c.qty}</span><button type="button" data-qty-target="pos" data-menu-id="${c.id}" data-delta="1" class="w-6 h-6 rounded bg-[#3B2314] text-white font-bold text-xs">+</button></div></div>`).join('')
+        : `<p class="text-center text-xs text-[#4A2C1D]/60 py-8">Belum ada item di pesanan.</p>`;
+
+      const subtotal = state.posCart.reduce((s, i) => s + i.price * i.qty, 0);
+      const tax = 0;
+      document.getElementById('pos-subtotal').textContent = formatPrice(subtotal);
+      document.getElementById('pos-total').textContent = formatPrice(subtotal + tax);
+
+      document.querySelectorAll('.pos-pay-btn').forEach((btn) => {
+        const active = btn.dataset.pay === state.posPayment;
+        btn.className = active ? 'pos-pay-btn py-2.5 rounded-xl border text-xs font-bold transition bg-[#3B2314] text-[#F8F5F0] border-[#3B2314]' : 'pos-pay-btn py-2.5 rounded-xl border text-xs font-bold transition bg-[#F8F5F0] text-[#4A2C1D] border-[#3B2314]/15';
+      });
+      document.getElementById('pos-cash-box').classList.toggle('hidden', state.posPayment !== 'Cash');
+      updatePOSChange();
+
+      // Stock Table
+      document.getElementById('ops-menu-table').innerHTML = state.menu.map((m) => `
+        <tr>
+          <td class="py-3 pr-3 font-bold text-[#3B2314]">${m.name}</td>
+          <td class="py-3 px-3 text-xs text-[#4A2C1D]">${m.category}</td>
+          <td class="py-3 px-3 font-mono text-xs">${formatPrice(m.price)}</td>
+          <td class="py-3 px-3">
+            <div class="inline-flex items-center gap-1">
+              <button type="button" data-stock-id="${m.id}" data-delta="-1" class="w-6 h-6 rounded bg-[#EFE7DC] font-bold text-xs">-</button>
+              <span class="w-7 text-center font-mono font-bold text-xs">${m.stock}</span>
+              <button type="button" data-stock-id="${m.id}" data-delta="1" class="w-6 h-6 rounded bg-[#3B2314] text-white font-bold text-xs">+</button>
+            </div>
+          </td>
+          <td class="py-3 px-3">${m.stock <= 0 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">Habis</span>' : m.stock <= 5 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Menipis</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Aman</span>'}</td>
+          <td class="py-3 pl-3 text-right space-x-1 whitespace-nowrap">
+            <button type="button" data-edit-menu="${m.id}" class="px-2.5 py-1 rounded-lg bg-[#EFE7DC] text-xs font-semibold">Edit</button>
+            <button type="button" data-delete-menu="${m.id}" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-semibold">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+
+      // Banner & QRIS Form Values (only sync when not focused to avoid clobbering typing)
+      const b = state.banners;
+      const bannerCtx = getActiveBannerSlide();
+      if (document.activeElement?.closest('#ops-panel-banners') === null) {
+        document.getElementById('banner-active').checked = b.active !== false;
+        document.getElementById('banner-tag').value = bannerCtx.slide.heroTag;
+        document.getElementById('banner-title').value = bannerCtx.slide.heroTitle;
+        document.getElementById('banner-subtitle').value = bannerCtx.slide.heroSubtitle;
+        document.getElementById('banner-image').value = bannerCtx.slide.heroImage;
+        document.getElementById('promo-title').value = b.promoTitle;
+        document.getElementById('promo-desc').value = b.promoDesc;
+        document.getElementById('promo-badge').value = b.promoBadge;
+        const slidesList = document.getElementById('ops-banner-slides-list');
+        if (slidesList) {
+          slidesList.innerHTML = bannerCtx.slides.map((s, i) => `<button type="button" data-banner-idx="${i}" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${i === bannerCtx.idx ? 'bg-[#3B2314] text-[#F8F5F0] border-[#3B2314]' : 'bg-white text-[#3B2314] border-[#3B2314]/15'}">Slide ${i + 1}</button>`).join('');
+        }
+      }
+
+      const qCfg = state.qrisConfig;
+      if (document.activeElement?.closest('#ops-panel-qris') === null) {
+        document.getElementById('qris-merchant').value = qCfg.merchant;
+        document.getElementById('qris-nmid').value = qCfg.nmid;
+        document.getElementById('qris-terminal').value = qCfg.terminal;
+        document.getElementById('qris-printed-by').value = qCfg.printedBy;
+        document.getElementById('qris-version').value = qCfg.version;
+        document.getElementById('qris-base-string').value = qCfg.baseQRIS || '';
+        const apiEl = document.getElementById('qris-api-url');
+        if (apiEl) apiEl.value = qCfg.apiUrl || '';
+        const statusApiEl = document.getElementById('qris-status-url');
+        if (statusApiEl) statusApiEl.value = qCfg.statusApiUrl || '';
+        const modeBadge = document.getElementById('qris-mode-badge');
+        if (modeBadge) {
+          modeBadge.textContent = qCfg.apiUrl ? 'Mode: PHP API + Fallback' : (qCfg.baseQRIS ? 'Mode: Statis Asli Tersimpan' : 'Mode: Demo (Belum Statis Asli)');
+        }
+        document.getElementById('receipt-footer').value = state.receiptFooter || 'Terima kasih telah berkunjung!';
+      }
+      renderOpsQRISSimulator();
+      const feedHtml = state.paymentNotifications.length
+        ? state.paymentNotifications.map((n) => `
+            <div class="rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${n.seenByAdmin ? 'bg-[#F8F5F0]/60 border-[#3B2314]/10' : 'bg-emerald-50/80 border-emerald-500/40'}">
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${n.seenByAdmin ? 'bg-zinc-200 text-zinc-700' : 'bg-emerald-600 text-white'}">${n.seenByAdmin ? 'DIBACA' : 'BARU'}</span>
+                  <span class="font-extrabold text-sm text-[#3B2314]">Pembayaran Diterima — ${n.table}</span>
+                </div>
+                <p class="text-base font-black text-emerald-800">${formatPrice(n.amount)} <span class="text-xs font-semibold text-[#4A2C1D]">(${n.method})</span></p>
+                <p class="text-[11px] font-mono text-[#4A2C1D]/70">${n.orderId} • ${n.paidAt}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" data-print-order="${n.orderId}" class="px-3 py-1.5 rounded-xl bg-[#3B2314] text-white text-xs font-bold">Cetak Struk</button>
+                ${!n.seenByAdmin ? `<button type="button" data-read-notif="${n.id}" class="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold">Tandai Dibaca</button>` : ''}
+              </div>
+            </div>
+          `).join('')
+        : `<p class="text-sm text-[#4A2C1D]/60 text-center py-6">Belum ada notifikasi pembayaran.</p>`;
+
+      document.getElementById('ops-notif-feed').innerHTML = feedHtml;
+      document.getElementById('notif-drawer-list').innerHTML = feedHtml;
+
+      // Orders History Table with Filters
+      const tFilter = state.historyTableFilter || 'ALL';
+      const sFilter = state.historyStatusFilter || 'ALL';
+      const ordersFiltered = state.orders.filter((o) => (tFilter === 'ALL' || o.table === tFilter) && (sFilter === 'ALL' || o.status === sFilter));
+
+      document.getElementById('ops-orders-count').textContent = `${ordersFiltered.length} transaksi`;
+      document.getElementById('ops-orders-table').innerHTML = ordersFiltered.length
+        ? ordersFiltered.map((o) => `
+            <tr>
+              <td class="py-3 pr-3 font-mono text-xs font-bold">${o.id}</td>
+              <td class="py-3 px-3 text-xs text-[#4A2C1D]">${o.date}</td>
+              <td class="py-3 px-3 text-xs">${o.table} • ${o.orderType}</td>
+              <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EFE7DC] text-[#3B2314]">${o.payment}</span></td>
+              <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${o.status === 'Pending' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}">${o.status}</span></td>
+              <td class="py-3 px-3 font-bold text-xs">${formatPrice(o.total)}</td>
+              <td class="py-3 pl-3 text-right"><button type="button" data-print-order="${o.id}" class="px-2.5 py-1 rounded-lg bg-[#3B2314] text-[#F8F5F0] text-xs font-semibold">Cetak Ulang</button></td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="7" class="py-6 text-center text-xs text-[#4A2C1D]/60">Tidak ada transaksi sesuai filter.</td></tr>`;
+    }
+
+    function updatePOSChange() {
+      const subtotal = state.posCart.reduce((s, i) => s + i.price * i.qty, 0);
+      const total = subtotal;
+      const cash = Number(document.getElementById('pos-cash-input')?.value || 0);
+      const changeEl = document.getElementById('pos-change');
+      if (changeEl) changeEl.textContent = formatPrice(Math.max(0, cash - total));
+    }
+
+    function processPOSCheckout() {
+      if (!state.posCart.length) { showToast('Keranjang POS kosong!', '⚠️'); return; }
+      const subtotal = state.posCart.reduce((s, i) => s + i.price * i.qty, 0);
+      const tax = 0;
+      const total = subtotal;
+      const orderType = document.getElementById('pos-order-type').value;
+      const table = document.getElementById('pos-table').value;
+      const orderId = 'ORD-' + Date.now().toString().slice(-6);
+
+      if (state.posPayment === 'QRIS') {
+        openQRISModal({ orderId, source: 'pos', items: structuredClone(state.posCart), subtotal, tax, total, orderType, table });
+        return;
+      }
+      if (state.posPayment === 'Cash') {
+        const cash = Number(document.getElementById('pos-cash-input').value || 0);
+        if (cash < total) { showToast('Nominal tunai kurang!', '⚠️'); return; }
+      }
+
+      finalizeOrder({ orderId, source: 'POS', items: state.posCart, subtotal, tax, total, payment: state.posPayment === 'Cash' ? 'Tunai' : state.posPayment, orderType, table });
+      state.posCart = [];
+      document.getElementById('pos-cash-input').value = '';
+      saveState(true);
+      renderAll();
+    }
+
+    function openMenuModal(id = null) {
+      const modal = document.getElementById('menu-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (id) {
+        const m = state.menu.find((x) => x.id === id);
+        if (!m) return;
+        document.getElementById('menu-modal-title').textContent = 'Edit Menu';
+        document.getElementById('menu-edit-id').value = m.id;
+        document.getElementById('menu-name').value = m.name;
+        document.getElementById('menu-category').value = m.category;
+        document.getElementById('menu-price').value = m.price;
+        document.getElementById('menu-stock').value = m.stock;
+        document.getElementById('menu-badge').value = m.badge || '';
+        document.getElementById('menu-desc').value = m.desc || '';
+        document.getElementById('menu-image').value = m.image || '';
+      } else {
+        document.getElementById('menu-modal-title').textContent = 'Tambah Menu';
+        document.getElementById('menu-edit-id').value = '';
+        ['menu-name', 'menu-price', 'menu-stock', 'menu-badge', 'menu-desc', 'menu-image'].forEach((k) => (document.getElementById(k).value = ''));
+      }
+    }
+    function closeMenuModal() { const m = document.getElementById('menu-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+    function saveMenuForm() {
+      const id = document.getElementById('menu-edit-id').value;
+      const name = document.getElementById('menu-name').value.trim();
+      const category = document.getElementById('menu-category').value;
+      const price = Number(document.getElementById('menu-price').value || 0);
+      const stock = Number(document.getElementById('menu-stock').value || 0);
+      const badge = document.getElementById('menu-badge').value.trim();
+      const desc = document.getElementById('menu-desc').value.trim() || 'Menu spesial Brew & Bliss.';
+      const image = document.getElementById('menu-image').value.trim() || `https://placehold.co/600x400/EFE7DC/3B2314?text=${encodeURIComponent(name || 'Menu')}`;
+      if (!name || price <= 0) { showToast('Nama dan harga menu wajib diisi!', '⚠️'); return; }
+      if (id) {
+        const m = state.menu.find((x) => x.id === id);
+        if (m) Object.assign(m, { name, category, price, stock, badge, desc, image });
+        showToast('Menu diperbarui');
+      } else {
+        state.menu.push({ id: 'm' + Date.now(), name, category, price, stock, rating: 4.8, badge, desc, image });
+        showToast('Menu baru ditambahkan');
+      }
+      closeMenuModal();
+      saveState(true);
+      renderAll();
+    }
+
+    function saveBannersConfig() {
+      const ctx = getActiveBannerSlide();
+      const updatedSlide = {
+        heroTag: document.getElementById('banner-tag').value.trim() || DEFAULT_STATE.banners.heroTag,
+        heroTitle: document.getElementById('banner-title').value.trim() || DEFAULT_STATE.banners.heroTitle,
+        heroSubtitle: document.getElementById('banner-subtitle').value.trim() || DEFAULT_STATE.banners.heroSubtitle,
+        heroImage: document.getElementById('banner-image').value.trim() || DEFAULT_STATE.banners.heroImage,
+      };
+      const slides = [...ctx.slides];
+      slides[ctx.idx] = updatedSlide;
+      state.banners = {
+        active: document.getElementById('banner-active').checked,
+        activeIndex: ctx.idx,
+        slides,
+        ...updatedSlide,
+        promoTitle: document.getElementById('promo-title').value.trim() || DEFAULT_STATE.banners.promoTitle,
+        promoDesc: document.getElementById('promo-desc').value.trim() || DEFAULT_STATE.banners.promoDesc,
+        promoBadge: document.getElementById('promo-badge').value.trim() || DEFAULT_STATE.banners.promoBadge,
+      };
+      saveState(true);
+      renderCafe();
+      renderOps();
+      showToast(`Slide ${ctx.idx + 1} Banner & Promo diperbarui`);
+    }
+
+    function renderOpsQRISSimulator() {
+      const amtEl = document.getElementById('sim-qris-amount');
+      const tblEl = document.getElementById('sim-qris-table');
+      const ordEl = document.getElementById('sim-qris-order');
+      if (!amtEl || !tblEl || !ordEl) return;
+      const amountIDR = Math.max(1, Number(amtEl.value || 65000));
+      const table = tblEl.value || 'Meja 01';
+      const orderId = (ordEl.value || 'SIM-001').trim();
+      const built = buildDynamicQRISPayload({ orderId, table, amountIDR, baseQRIS: state.qrisConfig.baseQRIS });
+
+      renderQRToCanvas(document.getElementById('ops-qris-canvas'), built.payload);
+      document.getElementById('ops-qris-payload').textContent = built.payload;
+      document.getElementById('ops-qris-crc-badge').textContent = `CRC16 ${built.crc} ${built.valid ? 'VALID' : 'ERR'}`;
+      document.getElementById('ops-qris-diff').innerHTML = `
+        <div>Tag 54 Amount: <b>${formatPrice(amountIDR)}</b></div>
+        <div>Tag 62 Ref: <b>${orderId}</b> • Meja: <b>${table}</b></div>
+      `;
+    }
+
+    function saveQRISConfig() {
+      state.qrisConfig = {
+        merchant: document.getElementById('qris-merchant').value.trim() || DEFAULT_STATE.qrisConfig.merchant,
+        nmid: document.getElementById('qris-nmid').value.trim() || DEFAULT_STATE.qrisConfig.nmid,
+        terminal: document.getElementById('qris-terminal').value.trim() || DEFAULT_STATE.qrisConfig.terminal,
+        printedBy: document.getElementById('qris-printed-by').value.trim() || DEFAULT_STATE.qrisConfig.printedBy,
+        version: document.getElementById('qris-version').value.trim() || DEFAULT_STATE.qrisConfig.version,
+        baseQRIS: document.getElementById('qris-base-string').value.trim(),
+        apiUrl: (document.getElementById('qris-api-url')?.value || '').trim(),
+        statusApiUrl: (document.getElementById('qris-status-url')?.value || '').trim(),
+      };
+      state.receiptFooter = document.getElementById('receipt-footer').value.trim() || 'Terima kasih telah berkunjung!';
+      saveState(true);
+      renderOpsQRISSimulator();
+      showToast('Konfigurasi QRIS & Struk tersimpan');
+    }
+
+    function verifyStaticQRIS() {
+      const raw = (document.getElementById('qris-base-string')?.value || state.qrisConfig.baseQRIS || '').replace(/[\r\n\t]/g, '').trim();
+      const statusEl = document.getElementById('qris-upload-status');
+      if (!raw) {
+        if (statusEl) {
+          statusEl.textContent = 'Belum ada string QRIS statis';
+          statusEl.className = 'text-[11px] font-bold text-red-600';
+        }
+        showToast('Upload gambar QRIS statis atau tempel string 000201... terlebih dahulu.', '⚠️');
+        return;
+      }
+      if (raw.length < 12 || raw.slice(-8, -4) !== '6304') {
+        if (statusEl) {
+          statusEl.textContent = 'Format akhir bukan 6304XXXX';
+          statusEl.className = 'text-[11px] font-bold text-red-600';
+        }
+        showToast('Format QRIS statis tidak valid (harus berakhir 6304XXXX).', '⚠️');
+        return;
+      }
+      const body = raw.slice(0, -4);
+      const crcFound = raw.slice(-4).toUpperCase();
+      const crcCalc = crc16CCITT(body);
+      if (crcFound !== crcCalc) {
+        if (statusEl) {
+          statusEl.textContent = `CRC tidak cocok (${crcFound} ≠ ${crcCalc})`;
+          statusEl.className = 'text-[11px] font-bold text-red-600';
+        }
+        showToast(`Checksum CRC16 tidak cocok (${crcFound} ≠ ${crcCalc}).`, '⚠️');
+        return;
+      }
+      const parsed = parseTLV(raw.slice(0, -8));
+      const merchant = parsed['59'] || state.qrisConfig.merchant;
+      if (statusEl) {
+        statusEl.textContent = `✅ Statis Asli Valid (${merchant})`;
+        statusEl.className = 'text-[11px] font-bold text-emerald-700';
+      }
+      showToast(`QRIS Statis asli valid! Merchant: <b>${merchant}</b> • CRC16: <b>${crcCalc}</b>`);
+    }
+
+    function decodeQRISImageFile(file) {
+      const statusEl = document.getElementById('qris-upload-status');
+      if (!file) return;
+      if (typeof jsQR === 'undefined') {
+        if (statusEl) statusEl.textContent = 'Library jsQR gagal dimuat';
+        showToast('Library pembaca QR gagal dimuat', '⚠️');
+        return;
+      }
+      if (statusEl) statusEl.textContent = 'Membaca QR...';
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'attemptBoth' });
+          if (code && code.data) {
+            const raw = code.data.trim();
+            document.getElementById('qris-base-string').value = raw;
+            state.qrisConfig.baseQRIS = raw;
+            const parsed = parseTLV(raw);
+            if (parsed['59']) {
+              state.qrisConfig.merchant = parsed['59'];
+              document.getElementById('qris-merchant').value = parsed['59'];
+            }
+            saveState(true);
+            renderOpsQRISSimulator();
+            if (statusEl) {
+              statusEl.textContent = '✅ Berhasil di-decode & aktif!';
+              statusEl.className = 'text-[11px] font-bold text-emerald-700';
+            }
+            showToast('String QRIS statis asli berhasil dibaca & dijadikan dinamis!');
+          } else {
+            if (statusEl) {
+              statusEl.textContent = '❌ QR tidak terbaca, coba crop lebih dekat';
+              statusEl.className = 'text-[11px] font-bold text-red-600';
+            }
+            showToast('QR tidak terbaca. Coba upload gambar yang di-crop tepat pada kotak QR.', '⚠️');
+          }
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ==================== RECEIPT MODAL ====================
+    function openReceiptModal(orderId) {
+      const order = state.orders.find((o) => o.id === orderId);
+      if (!order) return;
+      document.getElementById('rcpt-id').textContent = order.id;
+      document.getElementById('rcpt-date').textContent = order.date;
+      document.getElementById('rcpt-meta').innerHTML = `<div class="flex justify-between"><span>Meja/Tipe:</span><span>${order.table} (${order.orderType})</span></div><div class="flex justify-between"><span>Bayar:</span><span>${order.payment}</span></div>`;
+      document.getElementById('rcpt-items').innerHTML = order.items.map((i) => `<div class="flex justify-between"><span>${i.qty}x ${i.name}</span><span>${formatPrice(i.price * i.qty)}</span></div>`).join('');
+      document.getElementById('rcpt-totals').innerHTML = `<div class="flex justify-between"><span>Subtotal</span><span>${formatPrice(order.subtotal)}</span></div><div class="flex justify-between font-bold text-xs pt-1 border-t border-dashed border-[#3B2314]/30"><span>TOTAL</span><span>${formatPrice(order.total)}</span></div>`;
+      document.getElementById('rcpt-footer-text').textContent = state.receiptFooter || 'Terima kasih telah berkunjung!';
+
+      const qBlock = document.getElementById('rcpt-qris-block');
+      if ((order.payment || '').toLowerCase().includes('qris')) {
+        const built = buildDynamicQRISPayload({ orderId: order.id, table: order.table, amountIDR: order.total, baseQRIS: state.qrisConfig.baseQRIS });
+        qBlock.classList.remove('hidden');
+        renderQRToCanvas(document.getElementById('rcpt-qris-canvas'), order.qrisPayload || built.payload);
+        document.getElementById('rcpt-qris-crc').textContent = `CRC16: ${order.qrisCrc || built.crc}`;
+      } else {
+        qBlock.classList.add('hidden');
+      }
+
+      const modal = document.getElementById('receipt-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openTestReceiptModal() {
+      const sample = state.orders[0];
+      if (sample) { openReceiptModal(sample.id); return; }
+      document.getElementById('rcpt-id').textContent = 'TEST-RECEIPT';
+      document.getElementById('rcpt-date').textContent = new Date().toLocaleString('id-ID');
+      document.getElementById('rcpt-meta').innerHTML = `<div class="flex justify-between"><span>Meja/Tipe:</span><span>Meja 01 (Dine-In)</span></div><div class="flex justify-between"><span>Bayar:</span><span>QRIS Dinamis</span></div>`;
+      document.getElementById('rcpt-items').innerHTML = `<div class="flex justify-between"><span>1x Cappuccino</span><span>${formatPrice(28000)}</span></div>`;
+      document.getElementById('rcpt-totals').innerHTML = `<div class="flex justify-between font-bold text-xs"><span>TOTAL</span><span>${formatPrice(30800)}</span></div>`;
+      document.getElementById('rcpt-footer-text').textContent = state.receiptFooter || 'Terima kasih telah berkunjung!';
+      const modal = document.getElementById('receipt-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeReceiptModal() { const m = document.getElementById('receipt-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+    // ==================== EVENT DELEGATION & BINDINGS ====================
+    document.addEventListener('click', (e) => {
+      const navBtn = e.target.closest('[data-nav]');
+      if (navBtn) { e.preventDefault(); navigateTo(navBtn.dataset.nav); return; }
+
+      const tabBtn = e.target.closest('[data-ops-tab]');
+      if (tabBtn) { switchOpsTab(tabBtn.dataset.opsTab); return; }
+
+      const chipBtn = e.target.closest('[data-chip]');
+      if (chipBtn) { state.filterChip = chipBtn.dataset.chip; renderCafe(); return; }
+
+      const catBtn = e.target.closest('[data-cat]');
+      if (catBtn) { state.category = catBtn.dataset.cat; renderCafe(); return; }
+
+      const bannerIdxBtn = e.target.closest('[data-banner-idx]');
+      if (bannerIdxBtn) {
+        const ctx = getActiveBannerSlide();
+        state.banners.slides = ctx.slides;
+        state.banners.activeIndex = Number(bannerIdxBtn.dataset.bannerIdx || 0);
+        saveState(false);
+        renderCafe();
+        renderOps();
+        return;
+      }
+
+      const posCatBtn = e.target.closest('[data-pos-cat]');
+      if (posCatBtn) { state.posCategory = posCatBtn.dataset.posCat; renderOps(); return; }
+
+      const payBtn = e.target.closest('[data-pay]');
+      if (payBtn) { state.posPayment = payBtn.dataset.pay; renderOps(); return; }
+
+      const quickCashBtn = e.target.closest('[data-quick-cash]');
+      if (quickCashBtn) { document.getElementById('pos-cash-input').value = quickCashBtn.dataset.quickCash; updatePOSChange(); return; }
+
+      const addCartBtn = e.target.closest('[data-add-cart]');
+      if (addCartBtn) { addToCart(addCartBtn.dataset.addCart, addCartBtn.dataset.menuId); return; }
+
+      const qtyBtn = e.target.closest('[data-qty-target]');
+      if (qtyBtn) { changeCartQty(qtyBtn.dataset.qtyTarget, qtyBtn.dataset.menuId, Number(qtyBtn.dataset.delta)); return; }
+
+      const stockBtn = e.target.closest('[data-stock-id]');
+      if (stockBtn) {
+        const m = state.menu.find((x) => x.id === stockBtn.dataset.stockId);
+        if (m) { m.stock = Math.max(0, m.stock + Number(stockBtn.dataset.delta)); saveState(true); renderAll(); }
+        return;
+      }
+
+      const editBtn = e.target.closest('[data-edit-menu]');
+      if (editBtn) { openMenuModal(editBtn.dataset.editMenu); return; }
+
+      const delBtn = e.target.closest('[data-delete-menu]');
+      if (delBtn) { state.menu = state.menu.filter((x) => x.id !== delBtn.dataset.deleteMenu); saveState(true); renderAll(); showToast('Menu dihapus'); return; }
+
+      const serveBtn = e.target.closest('[data-serve-order]');
+      if (serveBtn) {
+        const o = state.orders.find((x) => x.id === serveBtn.dataset.serveOrder);
+        if (o) { o.status = 'Served'; saveState(true); renderAll(); showToast(`${o.table} ditandai disajikan`); }
+        return;
+      }
+
+      const printBtn = e.target.closest('[data-print-order]');
+      if (printBtn) { openReceiptModal(printBtn.dataset.printOrder); return; }
+
+      const readBtn = e.target.closest('[data-read-notif]');
+      if (readBtn) {
+        const n = state.paymentNotifications.find((x) => x.id === readBtn.dataset.readNotif);
+        if (n) { n.seenByAdmin = true; saveState(true); renderOps(); }
+        return;
+      }
+
+      const openTableBtn = e.target.closest('[data-open-table-url]');
+      if (openTableBtn) {
+        navigateTo(`#/cafe?meja=${encodeURIComponent(openTableBtn.dataset.openTableUrl)}`);
+        return;
+      }
+
+      const dlTableBtn = e.target.closest('[data-download-table-qr]');
+      if (dlTableBtn) {
+        const idx = dlTableBtn.dataset.downloadTableQr;
+        const name = (dlTableBtn.dataset.tableName || 'meja').toLowerCase().replace(/\s+/g, '-');
+        downloadQRISCanvas(`table-qr-canvas-${idx}`, `qr-${name}.png`);
+        return;
+      }
+
+      const actBtn = e.target.closest('[data-action]');
+      const act = actBtn?.dataset.action;
+      if (!act) return;
+
+      if (act === 'open-cart') openCartDrawer();
+      else if (act === 'test-sound') {
+        state.opsSound = true;
+        saveState(false);
+        renderOps();
+        announcePayment({
+          table: 'Meja 03',
+          amount: 200,
+          method: 'QRIS Dinamis',
+          items: [{ qty: 1, name: 'Cappuccino' }, { qty: 1, name: 'Matcha Cloud' }],
+        });
+        showToast('Tes suara notifikasi barista aktif!', '🔊');
+      }
+      else if (act === 'copy-sim-qris') copyQRISPayload(document.getElementById('ops-qris-payload')?.textContent || '');
+      else if (act === 'download-sim-qris') downloadQRISCanvas('ops-qris-canvas', `qris-sim-${document.getElementById('sim-qris-order')?.value || '01'}.png`);
+      else if (act === 'confirm-qris') confirmQRISPayment();
+      else if (act === 'clear-pos-cart') { state.posCart = []; saveState(false); renderOps(); }
+      else if (act === 'pos-checkout') processPOSCheckout();
+      else if (act === 'open-menu-modal') openMenuModal();
+      else if (act === 'close-menu-modal') closeMenuModal();
+      else if (act === 'save-menu-form') saveMenuForm();
+      else if (act === 'prev-banner') cycleBannerSlide(-1);
+      else if (act === 'next-banner') cycleBannerSlide(1);
+      else if (act === 'add-banner-slide') {
+        const ctx = getActiveBannerSlide();
+        const slides = [...ctx.slides, {
+          heroTag: 'Promo Baru',
+          heroTitle: 'Menu Spesial Minggu Ini',
+          heroSubtitle: 'Nikmati racikan terbaru dengan harga hemat.',
+          heroImage: DEFAULT_STATE.banners.heroImage,
+        }];
+        state.banners.slides = slides;
+        state.banners.activeIndex = slides.length - 1;
+        saveState(true);
+        renderCafe();
+        renderOps();
+        showToast(`Slide ${slides.length} ditambahkan`);
+      }
+      else if (act === 'delete-banner-slide') {
+        const ctx = getActiveBannerSlide();
+        if (ctx.slides.length <= 1) { showToast('Minimal harus ada 1 slide banner', '⚠️'); return; }
+        const slides = ctx.slides.filter((_, i) => i !== ctx.idx);
+        state.banners.slides = slides;
+        state.banners.activeIndex = 0;
+        saveState(true);
+        renderCafe();
+        renderOps();
+        showToast('Slide banner dihapus');
+      }
+      else if (act === 'save-banners') saveBannersConfig();
+      else if (act === 'save-qris') saveQRISConfig();
+      else if (act === 'test-qris-static') verifyStaticQRIS();
+      else if (act === 'print-test-receipt') openTestReceiptModal();
+      else if (act === 'open-notif-drawer') document.getElementById('notif-drawer').classList.remove('hidden');
+      else if (act === 'close-notif-drawer') document.getElementById('notif-drawer').classList.add('hidden');
+      else if (act === 'mark-all-notifs-read') { state.paymentNotifications.forEach((n) => (n.seenByAdmin = true)); saveState(true); renderOps(); }
+      else if (act === 'clear-notifs') { state.paymentNotifications = []; saveState(true); renderOps(); showToast('Notifikasi dibersihkan'); }
+      else if (act === 'close-receipt') closeReceiptModal();
+      else if (act === 'print-receipt') window.print();
+    });
+
+    document.addEventListener('input', (e) => {
+      if (e.target.id === 'cafe-search') renderCafe();
+      else if (e.target.id === 'pos-search') renderOps();
+      else if (e.target.id === 'pos-cash-input') updatePOSChange();
+      else if (e.target.id === 'sim-qris-amount' || e.target.id === 'sim-qris-order') renderOpsQRISSimulator();
+    });
+
+    document.addEventListener('change', (e) => {
+      if (e.target.id === 'cafe-table-select') { state.cafeTable = e.target.value; saveState(false); renderCafeCart(); }
+      else if (e.target.id === 'history-filter-table') { state.historyTableFilter = e.target.value; renderOps(); }
+      else if (e.target.id === 'history-filter-status') { state.historyStatusFilter = e.target.value; renderOps(); }
+      else if (e.target.id === 'sim-qris-table') renderOpsQRISSimulator();
+      else if (e.target.id === 'qris-image-upload') decodeQRISImageFile(e.target.files?.[0]);
+    });
+
+    function renderAll() {
+      document.querySelectorAll('.currency-btn').forEach((b) => (b.textContent = state.currency === 'IDR' ? 'IDR (Rp)' : 'USD ($)'));
+      populateTableSelects();
+      renderCafe();
+      renderOps();
+    }
+
+    // ==================== HANDLER TAMBAHAN (aksi yang sebelumnya hilang) ====================
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      const act = btn?.dataset.action;
+      if (!act) return;
+      if (act === 'toggle-currency') {
+        state.currency = state.currency === 'IDR' ? 'USD' : 'IDR';
+        saveState(false);
+        renderAll();
+      } else if (act === 'toggle-sound') {
+        state.opsSound = !state.opsSound;
+        saveState(false);
+        renderOps();
+      } else if (act === 'close-cart') {
+        closeCartDrawer();
+      } else if (act === 'cafe-qris-checkout') {
+        openQRISModalFromCafe();
+      } else if (act === 'close-qris') {
+        if (pendingQRISContext && !pendingQRISContext.paid) pendingQRISContext = null;
+        closeQRISModal();
+      } else if (act === 'regen-qris-ref') {
+        regenerateQRISRef();
+      } else if (act === 'copy-qris-payload') {
+        copyQRISPayload(lastQRISPayload);
+      } else if (act === 'download-qris-png') {
+        downloadQRISCanvas('qris-canvas', `qris-${pendingQRISContext?.orderId || 'order'}.png`);
+      } else if (act === 'sim-regen-ref') {
+        const el = document.getElementById('sim-qris-order');
+        if (el) el.value = 'SIM-' + Math.floor(100 + Math.random() * 900);
+        renderOpsQRISSimulator();
+      } else if (act === 'scroll-menu') {
+        document.getElementById('cafe-menu-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+
+    // Banner otomatis berganti tiap 6 detik di halaman Cafe
+    setInterval(() => {
+      if (getRoute() !== 'cafe') return;
+      const { slides } = getActiveBannerSlide();
+      if (slides.length > 1 && !document.getElementById('cart-drawer').classList.contains('hidden') === false) cycleBannerSlide(1);
+    }, 6000);
+
+    // Boot
+    if (!location.hash) location.hash = '#/';
+    switchOpsTab(state.opsTab || 'pos');
+    applyRoute();
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "brew-bliss-pos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Brew & Bliss Coffee House - Cafe, Kasir POS & Admin (QRIS Dinamis)",
+  "scripts": {
+    "vendor": "bash scripts/fetch-vendor.sh",
+    "android:add": "npx cap add android",
+    "android:sync": "npm run vendor && npx cap sync android",
+    "android:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  }
+}

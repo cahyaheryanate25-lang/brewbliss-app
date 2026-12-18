@@ -1,0 +1,8 @@
+{
+  "appId": "id.brewbliss.pos",
+  "appName": "Brew & Bliss",
+  "webDir": "www",
+  "backgroundColor": "#F8F5F0",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}
